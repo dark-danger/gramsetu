@@ -1,5 +1,5 @@
 // GramSetu AI - Offline Mobile Service Worker
-const CACHE_NAME = 'gramsetu-mobile-v2';
+const CACHE_NAME = 'gramsetu-mobile-v3';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -33,8 +33,8 @@ self.addEventListener('activate', (e) => {
 
 // Network-First Strategy with Cache Fallback
 self.addEventListener('fetch', (e) => {
-  // Do not cache live streaming chat POST requests
-  if (e.request.method !== 'GET' || e.request.url.includes('/api/chat')) {
+  // Do not cache live API requests
+  if (e.request.method !== 'GET' || e.request.url.includes('/api/')) {
     return;
   }
 

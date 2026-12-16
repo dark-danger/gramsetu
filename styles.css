@@ -1501,3 +1501,158 @@ html, body {
   color: #ec4899;
 }
 
+/* ==================== 🏫 LIS PROMOTIONAL FLASHCARDS ==================== */
+.lis-flashcards-section {
+  width: 100%;
+  margin-top: 20px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(16, 163, 127, 0.09), rgba(245, 158, 11, 0.08));
+  border: 1px solid rgba(16, 163, 127, 0.3);
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.lis-flashcards-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.lis-fc-kicker {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: #6ee7b7;
+}
+
+.lis-fc-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lis-fc-nav-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--chatgpt-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--chatgpt-text);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+}
+
+.lis-fc-nav-btn:hover {
+  background: rgba(16, 163, 127, 0.22);
+  border-color: rgba(16, 163, 127, 0.5);
+}
+
+.lis-fc-counter {
+  font-size: 0.72rem;
+  color: var(--chatgpt-text-sub);
+  min-width: 34px;
+  text-align: center;
+}
+
+.lis-flashcard-stage {
+  background: rgba(20, 20, 20, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.lis-flashcard-stage:hover {
+  border-color: rgba(16, 163, 127, 0.55);
+  transform: translateY(-1px);
+}
+
+.lis-fc-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.lis-fc-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.lis-fc-hint {
+  font-size: 0.68rem;
+  color: var(--chatgpt-text-muted);
+}
+
+.lis-fc-title {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: #f9fafb;
+  margin-bottom: 4px;
+}
+
+.lis-fc-desc {
+  font-size: 0.82rem;
+  color: #d1d5db;
+  line-height: 1.45;
+}
+
+.lis-promo-toast {
+  position: fixed;
+  right: 18px;
+  bottom: 92px;
+  width: 310px;
+  max-width: calc(100vw - 32px);
+  background: #1f2937;
+  border: 1px solid rgba(16, 163, 127, 0.5);
+  border-left: 4px solid #10a37f;
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  z-index: 950;
+  animation: messageFadeIn 0.25s ease;
+}
+
+.lis-toast-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.lis-toast-close {
+  background: transparent;
+  border: none;
+  color: #9ca3af;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lis-toast-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #f9fafb;
+  margin-bottom: 4px;
+}
+
+.lis-toast-body {
+  font-size: 0.76rem;
+  color: #d1d5db;
+  line-height: 1.4;
+}
+

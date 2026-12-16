@@ -18,11 +18,13 @@ document.addEventListener('DOMContentLoaded', () => {
   initSpeechEngine();
   syncBackendMemories();
   updateReasoningToggleUI();
+  initLisFlashcards();
 });
 
 let RUNTIME_GEMINI_KEY = localStorage.getItem('gramsetu_gemini_key') || '';
+let RUNTIME_GROQ_KEY = localStorage.getItem('gramsetu_groq_key') || '';
 
-// Fetch active model list and configuration from Backend (Local Ollama primary)
+// Fetch active model list and configuration from Backend (Local Ollama or Vercel Cloud)
 async function initOllamaProbe() {
   const modelLabel = document.getElementById('activeModelLabel');
   const sidebarStatus = document.getElementById('sidebarEngineStatus');
@@ -48,47 +50,55 @@ async function initOllamaProbe() {
     if (res && res.ok) {
       const data = await res.json();
       const models = data.models || [];
-      const ollamaModels = models.filter(m => m.name && !m.name.includes('gemini') && !m.name.includes('embed'));
-      const preferredOrder = [defaultModel, 'gramsetu-ai:latest', 'qwen2.5:7b', 'qwen3.5:4b', 'qwen2.5:3b'];
+      const activeModels = models.filter(m => m.name && !m.name.includes('embed'));
+      const preferredOrder = [defaultModel, 'gramsetu-ai:latest', 'qwen2.5:7b', 'qwen3.5:4b', 'qwen2.5:3b', 'llama-3.3-70b-versatile', 'gemini-2.5-flash'];
       let chosen = null;
       for (const candidate of preferredOrder) {
-        chosen = ollamaModels.find(m => m.name === candidate || m.name.startsWith(candidate));
+        chosen = activeModels.find(m => m.name === candidate || m.name.startsWith(candidate));
         if (chosen) break;
       }
-      if (!chosen && ollamaModels.length > 0) chosen = ollamaModels[0];
+      if (!chosen && activeModels.length > 0) chosen = activeModels[0];
 
       if (chosen) {
         APP_STATE.activeModel = chosen.name;
-        APP_STATE.engineMode = 'ollama';
+        APP_STATE.engineMode = chosen.name.includes('gemini') ? 'gemini' : 'ollama';
         if (modelLabel) modelLabel.innerText = `GRAM Setu (${chosen.name})`;
         if (sidebarStatus) sidebarStatus.innerText = `${chosen.name} • Active`;
+      } else {
+        const hasBrowserKey = Boolean(RUNTIME_GROQ_KEY || RUNTIME_GEMINI_KEY);
+        APP_STATE.activeModel = hasBrowserKey ? (RUNTIME_GROQ_KEY ? 'groq-cloud' : 'gemini-2.5-flash') : 'offline';
+        APP_STATE.engineMode = hasBrowserKey ? 'gemini' : 'offline';
+        if (modelLabel) modelLabel.innerText = hasBrowserKey ? 'GRAM Setu (Cloud AI)' : 'GRAM Setu (Offline Mode)';
+        if (sidebarStatus) sidebarStatus.innerText = hasBrowserKey ? 'Cloud AI • Active' : 'Offline Mode • Add Key or Run Local';
       }
 
-      if (modelMenu && ollamaModels.length > 0) {
-        const itemsHtml = ollamaModels.map(m => {
+      if (modelMenu) {
+        const itemsHtml = activeModels.map(m => {
           const isActive = m.name === APP_STATE.activeModel ? ' active' : '';
           const paramSize = m.details?.parameter_size ? ` • ${escapeHTML(m.details.parameter_size)}` : '';
           const subText = m.name.startsWith('gramsetu-ai')
             ? 'Adaptive Multi-Personality & In-the-Box Local Engine'
-            : `Local Ollama LLM${paramSize}`;
+            : `Live AI Model${paramSize}`;
           return `<div class="model-option${isActive}" onclick="setModel('${escapeHTML(m.name)}')">
             <div class="opt-title">${escapeHTML(m.name)}</div>
             <div class="opt-sub">${subText}</div>
           </div>`;
         }).join('') + `
-          <div class="model-option" onclick="setModel('offline')">
+          <div class="model-option${APP_STATE.activeModel === 'offline' ? ' active' : ''}" onclick="setModel('offline')">
             <div class="opt-title">GRAM Setu - Built-in Offline Engine</div>
             <div class="opt-sub">Zero-latency embedded tools & RAG (100% Air-Gapped)</div>
           </div>`;
         modelMenu.innerHTML = itemsHtml;
       }
+      return;
     }
-  } catch (err) {
-    APP_STATE.activeModel = 'offline';
-    APP_STATE.engineMode = 'offline';
-    if (modelLabel) modelLabel.innerText = 'GRAM Setu (Offline Engine)';
-    if (sidebarStatus) sidebarStatus.innerText = 'Offline Engine • Ready';
-  }
+  } catch (err) {}
+
+  const hasBrowserKey = Boolean(RUNTIME_GROQ_KEY || RUNTIME_GEMINI_KEY);
+  APP_STATE.activeModel = hasBrowserKey ? (RUNTIME_GROQ_KEY ? 'groq-cloud' : 'gemini-2.5-flash') : 'offline';
+  APP_STATE.engineMode = hasBrowserKey ? 'gemini' : 'offline';
+  if (modelLabel) modelLabel.innerText = hasBrowserKey ? 'GRAM Setu (Cloud AI)' : 'GRAM Setu (Offline Mode)';
+  if (sidebarStatus) sidebarStatus.innerText = hasBrowserKey ? 'Cloud AI • Active' : 'Offline Mode • Ready';
 }
 
 // Toggle Deep Reasoning (Safe Pipeline Metadata) Panel
@@ -186,6 +196,11 @@ async function openMemoryModal() {
   const modal = document.getElementById('memoryModal');
   if (!modal) return;
 
+  const keyInput = document.getElementById('cloudApiKeyInput');
+  if (keyInput) {
+    keyInput.value = localStorage.getItem('gramsetu_groq_key') || localStorage.getItem('gramsetu_gemini_key') || '';
+  }
+
   try {
     const res = await fetch('/api/memories');
     if (res.ok) {
@@ -243,13 +258,26 @@ async function saveUserProfileMemory() {
   const crop = document.getElementById('memoryCropInput').value.trim();
   const land = document.getElementById('memoryLandInput').value.trim();
   const lang = document.getElementById('memoryLangInput').value;
+  const cloudKey = (document.getElementById('cloudApiKeyInput')?.value || '').trim();
 
-  if (loc) await fetch('/api/memories/save', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ key: 'location', value: loc, memory_type: 'location' }) });
-  if (crop) await fetch('/api/memories/save', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ key: 'primary_crop', value: crop, memory_type: 'agriculture' }) });
-  if (land) await fetch('/api/memories/save', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ key: 'land_area', value: land, memory_type: 'agriculture' }) });
-  if (lang && lang !== 'auto') await fetch('/api/memories/save', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ key: 'preferred_language', value: lang, memory_type: 'preference' }) });
+  if (cloudKey) {
+    if (cloudKey.startsWith('gsk_')) {
+      RUNTIME_GROQ_KEY = cloudKey;
+      localStorage.setItem('gramsetu_groq_key', cloudKey);
+    } else {
+      RUNTIME_GEMINI_KEY = cloudKey;
+      localStorage.setItem('gramsetu_gemini_key', cloudKey);
+    }
+    initOllamaProbe();
+  }
 
-  syncBackendMemories();
+  try {
+    if (loc) await fetch('/api/memories/save', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ key: 'location', value: loc, memory_type: 'location' }) });
+    if (crop) await fetch('/api/memories/save', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ key: 'primary_crop', value: crop, memory_type: 'agriculture' }) });
+    if (land) await fetch('/api/memories/save', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ key: 'land_area', value: land, memory_type: 'agriculture' }) });
+    if (lang && lang !== 'auto') await fetch('/api/memories/save', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ key: 'preferred_language', value: lang, memory_type: 'preference' }) });
+    syncBackendMemories();
+  } catch (e) {}
   closeMemoryModal();
 }
 
@@ -345,7 +373,9 @@ async function handleSend() {
         prompt: prompt,
         session_id: APP_STATE.sessionId,
         model: APP_STATE.activeModel,
-        history: APP_STATE.conversationHistory.slice(0, -1) // Previous turns before current prompt
+        history: APP_STATE.conversationHistory.slice(0, -1), // Previous turns before current prompt
+        gemini_key: RUNTIME_GEMINI_KEY || localStorage.getItem('gramsetu_gemini_key') || '',
+        groq_key: RUNTIME_GROQ_KEY || localStorage.getItem('gramsetu_groq_key') || ''
       })
     });
 
@@ -499,7 +529,7 @@ async function streamGeminiDirectFromBrowser(prompt, textEl, thinkContent, tools
     }
   };
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent?key=${geminiKey}&alt=sse`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?key=${geminiKey}&alt=sse`;
   const response = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -840,55 +870,79 @@ function processOfflineClientQuery(prompt) {
     }
   }
 
-  // 5. Multi-Word TF-IDF Fallback Search
+  // O. Home Gardening / Rose / Indoor Plant Winter Care
+  if (/\b(rose|gulab|गुलाब|flower|podha|paudha|gardening|potted|gamla|winter|sardi|frost)\b/i.test(p) && /\b(rose|gulab|गुलाब|plant|podha|paudha|leaves|leaf|yellow|sick|dry|wilt|flower)\b/i.test(p)) {
+    return {
+      intent: "GARDENING_PLANT_CARE",
+      tone: "Practical Horticulture Advisor",
+      tools_executed: ["Plant Care Diagnostics", "Winter Protection Guide"],
+      rag_title: "Winter Rose & Garden Plant Care",
+      text: `🌹 **Why Rose / Garden Plants Look Sick in Winter & How to Fix It:**\n\n1. **Common Causes in Winter:**\n   • **Cold Shock & Frost:** Overnight temperature drops cause yellowing, curling, or blackened leaf tips.\n   • **Overwatering:** Evaporation slows down in winter—soggy soil causes root rot and fungal spots.\n   • **Low Sunlight & Dormancy:** Roses naturally slow down growth in peak winter; older leaves drop.\n   • **Fungal Black Spot / Powdery Mildew:** Cool, damp air triggers white powder or dark spots on leaves.\n\n2. **Immediate Care Steps:**\n   • **Sunlight:** Move the pot or ensure **5–6 hours of direct morning sun**.\n   • **Watering:** Water ONLY when the top 1–2 inches of soil feel dry (usually every 3–4 days in winter), always in the morning.\n   • **Pruning & Cleanup:** Remove dead, yellowing, or black-spotted leaves so fungus does not spread.\n   • **Frost Shield & Soil:** Add dry mulch/compost around roots and cover lightly overnight if frost occurs; avoid heavy nitrogen fertilizer until late winter/spring.`
+    };
+  }
+
+  // 5. Strict Word-Boundary Knowledge Base Search (prevents partial substring bugs like "plant" -> "transplanting")
   if (typeof COMPREHENSIVE_KNOWLEDGE_BASE !== 'undefined' && Array.isArray(COMPREHENSIVE_KNOWLEDGE_BASE)) {
     let bestNode = null;
     let highestScore = 0;
+    const stopWords = new Set([
+      'which', 'what', 'how', 'why', 'when', 'who', 'where', 'the', 'a', 'an', 'is', 'are', 'was', 'were',
+      'in', 'on', 'at', 'to', 'for', 'of', 'with', 'and', 'or', 'not', 'required', 'needed', 'please',
+      'kya', 'kaise', 'hota', 'hote', 'hain', 'hai', 'ka', 'ke', 'ki', 'ko', 'se', 'me', 'pe', 'par',
+      'batao', 'bataiye', 'chahiye', 'karein', 'kare', 'karte', 'aur', 'plant', 'plants', 'sick', 'winter',
+      'summer', 'water', 'problem', 'issue', 'help', 'good', 'best', 'time', 'use', 'make', 'python', 'code'
+    ]);
+
     const queryTokens = p.replace(/[^\w\u0900-\u097F\s]/g, ' ')
                          .split(/\s+/)
-                         .filter(w => !/^(which|what|how|why|when|who|where|the|a|an|is|are|in|on|at|to|for|of|with|and|or|required|needed|please|kya|kaise|hota|hote|hain|hai|ka|ke|ki|ko|se|me|pe|par|batao|bataiye|chahiye|karein|kare|karte|aur)$/i.test(w) && w.length > 1);
+                         .filter(w => w.length > 2 && !stopWords.has(w));
 
-    for (const node of COMPREHENSIVE_KNOWLEDGE_BASE) {
-      let score = 0;
-      const nodeKeywords = (node.keywords || []).map(k => k.toLowerCase());
-      const nodeTags = (node.tags || []).map(t => t.toLowerCase());
-      const nodeTitle = (node.title || '').toLowerCase();
+    const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-      for (const tok of queryTokens) {
-        if (nodeTitle.includes(tok)) score += 30;
+    if (queryTokens.length > 0) {
+      for (const node of COMPREHENSIVE_KNOWLEDGE_BASE) {
+        let score = 0;
+        const nodeKeywords = (node.keywords || []).map(k => k.toLowerCase().trim()).filter(Boolean);
+        const nodeTitleWords = new Set((node.title || '').toLowerCase().replace(/[^\w\u0900-\u097F\s]/g, ' ').split(/\s+/));
+
         for (const kw of nodeKeywords) {
-          if (kw === tok) score += 25;
-          else if (kw.includes(tok)) score += 10;
+          if (kw.includes(' ')) {
+            const phraseRe = new RegExp(`(?:^|[^\\w\\u0900-\\u097F])${escapeRegex(kw)}(?:$|[^\\w\\u0900-\\u097F])`, 'i');
+            if (phraseRe.test(p)) score += 55;
+          } else if (!stopWords.has(kw) && queryTokens.includes(kw)) {
+            score += 35;
+          }
         }
-        for (const tag of nodeTags) {
-          if (tag.toLowerCase().includes(tok)) score += 15;
-        }
-      }
 
-      if (score > highestScore) {
-        highestScore = score;
-        bestNode = node;
+        for (const tok of queryTokens) {
+          if (nodeTitleWords.has(tok)) score += 25;
+        }
+
+        if (score > highestScore) {
+          highestScore = score;
+          bestNode = node;
+        }
       }
     }
 
-    if (bestNode && highestScore >= 20) {
+    if (bestNode && highestScore >= 45) {
       return {
-        intent: bestNode.category ? bestNode.category.toUpperCase() : "AGRICULTURE_ADVISORY",
-        tone: "Scientific Agricultural Expert",
-        tools_executed: ["Offline Local RAG", bestNode.tags?.[0] || "Crop Advisor"],
+        intent: bestNode.category ? bestNode.category.toUpperCase() : "KNOWLEDGE_ADVISORY",
+        tone: "Verified Domain Expert",
+        tools_executed: ["Offline Local RAG", bestNode.tags?.[0] || "Knowledge Match"],
         rag_title: bestNode.title,
         text: bestNode.response
       };
     }
   }
 
-  // 6. Intelligent Context-Aware General Fallback
+  // 6. Honest Static-Web / Offline Boundary (no unrelated farming templates!)
   return {
-    intent: "RURAL_AI_ADVISORY",
-    tone: "Helpful Agricultural Assistant",
-    tools_executed: ["GramSetu Multi-Domain Engine"],
-    rag_title: "GramSetu Comprehensive Knowledge System",
-    text: `🌾 **ग्रामसेतु AI (ऑफ़लाइन सहायक उत्तर):**\n\nआपके प्रश्न **"${prompt}"** के संबंध में मुख्य सलाह:\n\n1. 🚜 **कृषि औजार व तकनीकी:** खेत की जुताई (Rotavator/Plough), बुवाई (Seed Drill), व छिड़काव (Battery Sprayers) से लागत कम और पैदावार बढ़ती है। (SMAM पोर्टल पर 40-50% सब्सिडी उपलब्ध है)।\n2. 🌾 **फसल व पोषक तत्व:** मिट्टी की जांच के अनुसार संतुलित मात्रा में DAP, यूरिया, पोटाश व जिंक का उपयोग करें।\n3. 🏛️ **सरकारी योजनाएं:** PM-किसान सम्मान निधि (₹6000/वर्ष) व KCC (4% ब्याज दर) के लिए CSC केंद्र पर आवेदन करें।\n4. 🚨 **आपातकाल:** एम्बुलेंस के लिए **108** और पुलिस सहायता के लिए **112** डायल करें।\n\n*(सुझाव: विशिष्ट जानकारी के लिए प्रश्न जैसे "कृषि यंत्र", "कपास की खेती", "सरसों", "3.5 एकड़ जमीन कैलकुलेटर" या "पीएम किसान" लिखकर पूछें।)*`
+    intent: "OFFLINE_WEB_MODE",
+    tone: "Transparent Assistant",
+    tools_executed: ["Offline Guardrail"],
+    rag_title: "Live Cloud / Local Engine Required for Open Questions",
+    text: `⚡ **Offline / Static Web Mode Active:**\n\nI could not connect to a live AI engine (local Ollama or Cloud API key) to answer **"${prompt}"** dynamically.\n\n**How to enable full ChatGPT-style answers here:**\n1. **On Vercel (\`gramsetu-lime.vercel.app\`):** Open the **🧠 AI Memory** button (top-right lightbulb icon) and paste a free **Groq (\`gsk_...\`)** or **Gemini (\`AIza...\`)** API key, OR set \`GROQ_API_KEY\` / \`GEMINI_API_KEY\` / \`OLLAMA_URL\` in Vercel Environment Variables.\n2. **Locally on Mac:** Run \`./Start_GramSetu_Mac.command\` to use your local **Ollama (\`gramsetu-ai\`)** engine.\n\n*(Offline mode still directly answers verified crop guides, land/fertilizer calculators, PM-Kisan/KCC schemes, and emergency first-aid.)*`
   };
 }
 
@@ -1227,6 +1281,97 @@ function escapeHTML(str) {
   return String(str).replace(/[&<>'"]/g, tag => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
   }[tag] || tag));
+}
+
+// ==================== 🏫 LIS PROMOTIONAL FLASHCARDS (2.5 MIN SPOTLIGHT) ====================
+const LIS_FLASHCARDS = [
+  {
+    tag: "🏫 LIS PRIDE",
+    title: "Made by Students of Lakshay International School",
+    desc: "GramSetu AI is proudly conceptualized, designed, and engineered by students of LIS (Lakshay International School)."
+  },
+  {
+    tag: "🚀 STUDENT INNOVATION",
+    title: "Built at LIS Young Innovators Lab",
+    desc: "Powered by local Ollama AI, deterministic SQLite memory, and multi-dialect intelligence — crafted by Lakshay International School students."
+  },
+  {
+    tag: "🌾 FOR BHARAT & BEYOND",
+    title: "Smart Rural, Coding & Science Companion",
+    desc: "From crop advisory and IoT circuits to coding and daily Q&A — LIS students built GramSetu AI for every citizen."
+  },
+  {
+    tag: "🏆 ZERO-DEPENDENCY AI",
+    title: "Lakshay International School (LIS) Showcase",
+    desc: "Runs locally on-device with adaptive human communication across Hindi, Hinglish, Punjabi & English."
+  }
+];
+
+let lisCardIndex = 0;
+let lisToastHideTimer = null;
+
+function renderLisFlashcard() {
+  const stage = document.getElementById('lisFlashcardStage');
+  const counter = document.getElementById('lisFlashcardCounter');
+  if (!stage) return;
+  const card = LIS_FLASHCARDS[lisCardIndex];
+  stage.innerHTML = `
+    <div class="lis-fc-card-top">
+      <span class="lis-fc-tag">${escapeHTML(card.tag)}</span>
+      <span class="lis-fc-hint">Click for next card</span>
+    </div>
+    <div class="lis-fc-title">${escapeHTML(card.title)}</div>
+    <div class="lis-fc-desc">${escapeHTML(card.desc)}</div>
+  `;
+  if (counter) counter.innerText = `${lisCardIndex + 1} / ${LIS_FLASHCARDS.length}`;
+}
+
+function nextLisFlashcard() {
+  lisCardIndex = (lisCardIndex + 1) % LIS_FLASHCARDS.length;
+  renderLisFlashcard();
+}
+
+function prevLisFlashcard() {
+  lisCardIndex = (lisCardIndex - 1 + LIS_FLASHCARDS.length) % LIS_FLASHCARDS.length;
+  renderLisFlashcard();
+}
+
+function flipOrNextLisFlashcard() {
+  nextLisFlashcard();
+}
+
+function showLisPromoToast() {
+  const toast = document.getElementById('lisPromoToast');
+  const titleEl = document.getElementById('lisToastTitle');
+  const bodyEl = document.getElementById('lisToastBody');
+  if (!toast || !titleEl || !bodyEl) return;
+
+  const card = LIS_FLASHCARDS[lisCardIndex];
+  titleEl.innerText = card.title;
+  bodyEl.innerText = card.desc;
+  toast.style.display = 'block';
+
+  clearTimeout(lisToastHideTimer);
+  lisToastHideTimer = setTimeout(() => {
+    toast.style.display = 'none';
+  }, 8000);
+}
+
+function dismissLisPromoToast() {
+  const toast = document.getElementById('lisPromoToast');
+  if (toast) toast.style.display = 'none';
+  clearTimeout(lisToastHideTimer);
+}
+
+function initLisFlashcards() {
+  renderLisFlashcard();
+  // Rotate hero flashcard gently every 12s & show promotional toast every 2.5 minutes (150s)
+  setInterval(() => {
+    nextLisFlashcard();
+  }, 12000);
+  setInterval(() => {
+    showLisPromoToast();
+  }, 150000);
 }
 
 // Register Offline Service Worker for Mobile PWA

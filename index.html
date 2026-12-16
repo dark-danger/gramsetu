@@ -189,6 +189,21 @@
               </div>
             </button>
           </div>
+
+          <!-- LIS Promotional Flashcards Deck -->
+          <div class="lis-flashcards-section" id="lisFlashcardsSection">
+            <div class="lis-flashcards-header">
+              <span class="lis-fc-kicker">🏫 LIS SPOTLIGHT • MADE BY STUDENTS OF LAKSHAY INTERNATIONAL SCHOOL</span>
+              <div class="lis-fc-controls">
+                <button class="lis-fc-nav-btn" onclick="prevLisFlashcard()" title="Previous Flashcard">‹</button>
+                <span class="lis-fc-counter" id="lisFlashcardCounter">1 / 4</span>
+                <button class="lis-fc-nav-btn" onclick="nextLisFlashcard()" title="Next Flashcard">›</button>
+              </div>
+            </div>
+            <div class="lis-flashcard-stage" id="lisFlashcardStage" onclick="flipOrNextLisFlashcard()">
+              <!-- Populated dynamically by app.js -->
+            </div>
+          </div>
         </div>
 
         <!-- ACTIVE MESSAGE FEED -->
@@ -283,6 +298,11 @@
         </div>
 
         <div class="form-group">
+          <label class="form-label">Cloud AI Key (Optional for Vercel Web: Groq `gsk_...` or Gemini `AIza...`)</label>
+          <input type="password" id="cloudApiKeyInput" class="form-input" placeholder="Paste free Groq or Gemini API key for live web AI" />
+        </div>
+
+        <div class="form-group">
           <label class="form-label">Active Auto-Remembered Context Facts</label>
           <div class="memory-items-list" id="memoryListContainer">
             <!-- Dynamically populated -->
@@ -295,6 +315,16 @@
         <button class="modal-btn primary" onclick="saveUserProfileMemory()">Save Preferences</button>
       </div>
     </div>
+  </div>
+
+  <!-- Floating 2.5-Minute Promotional Flashcard Toast -->
+  <div class="lis-promo-toast" id="lisPromoToast" style="display: none;">
+    <div class="lis-toast-top">
+      <span class="lis-badge">🏫 LIS PROMO</span>
+      <button class="lis-toast-close" onclick="dismissLisPromoToast()" title="Close">×</button>
+    </div>
+    <div class="lis-toast-title" id="lisToastTitle">Made by Students of Lakshay International School</div>
+    <div class="lis-toast-body" id="lisToastBody">Empowering students, farmers &amp; innovators with local offline AI.</div>
   </div>
 
   <!-- Core Offline Knowledge Base & App Scripts -->
