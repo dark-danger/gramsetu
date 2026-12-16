@@ -51,7 +51,7 @@ async function initOllamaProbe() {
       const data = await res.json();
       const models = data.models || [];
       const activeModels = models.filter(m => m.name && !m.name.includes('embed'));
-      const preferredOrder = [defaultModel, 'gramsetu-ai:latest', 'qwen2.5:7b', 'qwen3.5:4b', 'qwen2.5:3b', 'llama-3.3-70b-versatile', 'gemini-2.5-flash'];
+      const preferredOrder = [defaultModel, 'gramsetu-ai:latest', 'qwen2.5:7b', 'qwen3.5:4b', 'qwen2.5:3b', 'llama-3.3-70b-versatile', 'gemini-3.5-flash-lite'];
       let chosen = null;
       for (const candidate of preferredOrder) {
         chosen = activeModels.find(m => m.name === candidate || m.name.startsWith(candidate));
@@ -66,7 +66,7 @@ async function initOllamaProbe() {
         if (sidebarStatus) sidebarStatus.innerText = `${chosen.name} • Active`;
       } else {
         const hasBrowserKey = Boolean(RUNTIME_GROQ_KEY || RUNTIME_GEMINI_KEY);
-        APP_STATE.activeModel = hasBrowserKey ? (RUNTIME_GROQ_KEY ? 'groq-cloud' : 'gemini-2.5-flash') : 'offline';
+        APP_STATE.activeModel = hasBrowserKey ? (RUNTIME_GROQ_KEY ? 'groq-cloud' : 'gemini-3.5-flash-lite') : 'offline';
         APP_STATE.engineMode = hasBrowserKey ? 'gemini' : 'offline';
         if (modelLabel) modelLabel.innerText = hasBrowserKey ? 'GRAM Setu (Cloud AI)' : 'GRAM Setu (Offline Mode)';
         if (sidebarStatus) sidebarStatus.innerText = hasBrowserKey ? 'Cloud AI • Active' : 'Offline Mode • Add Key or Run Local';
@@ -95,7 +95,7 @@ async function initOllamaProbe() {
   } catch (err) {}
 
   const hasBrowserKey = Boolean(RUNTIME_GROQ_KEY || RUNTIME_GEMINI_KEY);
-  APP_STATE.activeModel = hasBrowserKey ? (RUNTIME_GROQ_KEY ? 'groq-cloud' : 'gemini-2.5-flash') : 'offline';
+  APP_STATE.activeModel = hasBrowserKey ? (RUNTIME_GROQ_KEY ? 'groq-cloud' : 'gemini-3.5-flash-lite') : 'offline';
   APP_STATE.engineMode = hasBrowserKey ? 'gemini' : 'offline';
   if (modelLabel) modelLabel.innerText = hasBrowserKey ? 'GRAM Setu (Cloud AI)' : 'GRAM Setu (Offline Mode)';
   if (sidebarStatus) sidebarStatus.innerText = hasBrowserKey ? 'Cloud AI • Active' : 'Offline Mode • Ready';
@@ -529,7 +529,7 @@ async function streamGeminiDirectFromBrowser(prompt, textEl, thinkContent, tools
     }
   };
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?key=${geminiKey}&alt=sse`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?key=${geminiKey}&alt=sse`;
   const response = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

@@ -10,7 +10,7 @@ module.exports = async function handler(req, res) {
   let defaultModel = 'offline';
   if (ollamaUrl) defaultModel = process.env.OLLAMA_MODEL || 'gramsetu-ai:latest';
   else if (groqKey) defaultModel = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
-  else if (geminiKey) defaultModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  else if (geminiKey) defaultModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 
   res.status(200).json({
     status: 'ok',
@@ -19,6 +19,6 @@ module.exports = async function handler(req, res) {
     ollama_available: Boolean(ollamaUrl),
     groq_available: Boolean(groqKey),
     gemini_available: Boolean(geminiKey),
-    gemini_model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+    gemini_model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
   });
 };

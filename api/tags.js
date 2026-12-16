@@ -22,7 +22,7 @@ module.exports = async function handler(req, res) {
   }
   if (geminiKey) {
     models.push({
-      name: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+      name: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
       details: { family: 'Google Gemini', parameter_size: 'Cloud AI' },
     });
   }

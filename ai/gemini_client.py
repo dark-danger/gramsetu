@@ -25,7 +25,7 @@ def stream_chat_from_gemini(system_prompt: str, history: list, user_prompt: str,
 
     primary_model = model or GEMINI_MODEL
     candidate_models = [primary_model]
-    for alt in ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.7-flash", "gemini-3.8-flash"]:
+    for alt in ["gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-3-flash-preview", "gemini-2.5-flash-lite"]:
         if alt not in candidate_models:
             candidate_models.append(alt)
 

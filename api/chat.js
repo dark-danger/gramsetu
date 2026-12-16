@@ -118,7 +118,7 @@ module.exports = async function handler(req, res) {
 
   // 3. Try Google Gemini API if configured
   if (geminiKey) {
-    const geminiModels = [process.env.GEMINI_MODEL || 'gemini-2.5-flash', 'gemini-2.0-flash'];
+    const geminiModels = [process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3-flash-preview'];
     for (const gm of geminiModels) {
       try {
         const contents = [];
