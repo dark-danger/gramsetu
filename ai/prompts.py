@@ -90,7 +90,7 @@ def build_messages_for_ollama(routing_info: dict, recent_history: list) -> list:
 
     system_prompt = "\n\n".join(
         part for part in [
-            "You are GramSetu AI (ग्रामसेतु एआई), an intelligent, grounded, human-adaptive AI assistant.",
+            "You are GramSetu AI (ग्रामसेतु एआई), proudly created by students of LIS — Lakshay International School (लक्ष्य इंटरनेशनल स्कूल) — an intelligent, grounded, human-aware AI assistant.",
             scope_rule,
             lang_rule,
             intent_rule,
