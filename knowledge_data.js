@@ -143,6 +143,11 @@ var COMPREHENSIVE_KNOWLEDGE_BASE = [
     "keywords": [
       "esp32",
       "wifi",
+      "arduino code",
+      "wifi connect",
+      "esp32 wifi",
+      "esp32 arduino",
+      "arduino esp32",
       "iot",
       "nodemcu",
       "mqtt",
@@ -607,11 +612,16 @@ var COMPREHENSIVE_KNOWLEDGE_BASE = [
       "tomato",
       "tamatar",
       "leaf curl",
+      "whitefly",
+      "safed makkhi",
+      "tamatar bimari",
+      "tamatar safed makkhi",
       "fruit borer",
       "staking",
       "टमाटर",
       "मरोड़िया",
-      "पत्ती मुड़ना"
+      "पत्ती मुड़ना",
+      "सफेद मक्खी"
     ],
     "summary": "Seed rate 100-150g hybrid/acre. Spray Acetamiprid/Thiamethoxam for whitefly vector causing leaf curl.",
     "response": "🍅 **Tomato Cultivation & Pest Guide (टमाटर की वैज्ञानिक खेती):**\n\n1. **बीज दर व पौधशाला (Seed Rate & Nursery):**\n   • **हाइब्रिड टमाटर:** **100 से 150 ग्राम प्रति एकड़** (अभिनव, यूएस-440, साहो, आर्या)।\n   • 25-30 दिन की पौध को मेड़ों पर बांस-तार के सहारे (Staking विधि) लगाएं।\n\n2. **पत्ती मरोड़ रोग (Leaf Curl Virus / Matha Bandhna):**\n   • यह रोग सफेद मक्खी (Whitefly) द्वारा फैलता है।\n   • **रोकथाम:** **Acetamiprid 20% SP @ 60 ग्राम** या **Thiamethoxam 25% WG @ 80 ग्राम प्रति एकड़** 150 लीटर पानी में स्प्रे करें। खेत में पीले चिपचिपे कार्ड (Yellow Sticky Traps) लगाएं।\n\n3. **फल छेदक सुंडी (Fruit Borer):**\n   • **Flubendiamide 39.35% SC (Fame) @ 50 मिली** या **Chlorantraniliprole (Coragen) @ 60 मिली प्रति एकड़** स्प्रे करें।"

@@ -17,7 +17,8 @@ def detect_intent(text: str) -> str:
 
     # 2. Simple Language Transformation / Translation Request (e.g. "punjabi m mera name likh")
     if re.search(r'\b(punjabi|hindi|english|urdu|bengali|marathi|gurmukhi)\b', lower) and \
-       re.search(r'\b(likh|likho|write|translate|convert|transliterate|batao)\b', lower):
+       (re.search(r'\b(translate|transliterate)\b', lower) or
+        (re.search(r'\b(naam|name)\b', lower) and re.search(r'\b(likh|likho|write|convert|batao)\b', lower))):
         return "simple_transformation"
 
     # 3. Direct Memory Query Intent ("mera naam kya hai?", "meri zameen kitni hai?")
@@ -98,8 +99,9 @@ def detect_intent(text: str) -> str:
     if re.search(r'(?:^|[^\w\u0900-\u097F\u0A00-\u0A7F])(python|पायथन|fastapi|javascript|जावास्क्रिप्ट|sql|c\+\+|coding|कोडिंग|function|class|algorithm|code|compile|bug|script|api|database|डेटाबेस|git|async|fetch|readablestream)(?:$|[^\w\u0900-\u097F\u0A00-\u0A7F])', lower):
         return "coding_technical"
 
-    # 14. Greeting & Casual Chit-Chat
-    if re.search(r'(?:^|[^\w\u0900-\u097F\u0A00-\u0A7F])(hi|hello|hey|namaste|नमस्ते|pranam|प्रणाम|kya\s+h[a]*l|kaise\s+ho|कैसे\s+हो|kese\s+ho|kiddan|ਕਿੱਦਾਂ|who\s+are\s+you|bhai|भाई|भैया|yaar|ताऊ|काका|ram\s+ram|राम\s+राम|sat\s+sri\s+akal|ਸਤਿ\s+ਸ਼੍ਰੀ\s+ਅਕਾਲ|good\s+morning|good\s+evening|kya\s+chal\s+raha|sab\s+badhiya|kem\s+cho|kasa\s+kay|kaisa\s+hai)(?:$|[^\w\u0900-\u097F\u0A00-\u0A7F])', lower):
-        return "greeting"
+    # 14. Greeting & Casual Chit-Chat (only when not asking a substantive question)
+    if len(lower.split()) <= 6 and not re.search(r'\b(kaise|kese|how|what|why|when|where|recipe|code|error|solve|batao|bataiye|samjhao)\b', lower):
+        if re.search(r'(?:^|[^\w\u0900-\u097F\u0A00-\u0A7F])(hi|hello|hey|namaste|नमस्ते|pranam|प्रणाम|kya\s+h[a]*l|kaise\s+ho|कैसे\s+हो|kese\s+ho|kiddan|ਕਿੱਦਾਂ|who\s+are\s+you|bhai|भाई|भैया|yaar|ताऊ|काका|ram\s+ram|राम\s+राम|sat\s+sri\s+akal|ਸਤਿ\s+ਸ਼੍ਰੀ\s+ਅਕਾਲ|good\s+morning|good\s+evening|kya\s+chal\s+raha|sab\s+badhiya|kem\s+cho|kasa\s+kay|kaisa\s+hai)(?:$|[^\w\u0900-\u097F\u0A00-\u0A7F])', lower):
+            return "greeting"
 
     return "general_discussion"

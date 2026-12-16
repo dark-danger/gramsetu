@@ -3,8 +3,8 @@
 // Local SQLite Memory Sync, Local Voice STT/TTS, and Multimodal Visual Studio.
 
 const APP_STATE = {
-  activeModel: 'gemini-3.8-flash',
-  engineMode: 'gemini', // 'gemini', 'ollama', or 'offline'
+  activeModel: 'gramsetu-ai:latest',
+  engineMode: 'ollama', // 'ollama', 'gemini', or 'offline'
   deepReasoningEnabled: true,
   isListening: false,
   speechRate: 0.95,
@@ -22,15 +22,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
 let RUNTIME_GEMINI_KEY = localStorage.getItem('gramsetu_gemini_key') || '';
 
-// Fetch active model list and configuration from Backend (Gemini / Ollama)
+// Fetch active model list and configuration from Backend (Local Ollama primary)
 async function initOllamaProbe() {
   const modelLabel = document.getElementById('activeModelLabel');
   const sidebarStatus = document.getElementById('sidebarEngineStatus');
+  const modelMenu = document.getElementById('modelMenu');
 
+  let defaultModel = 'gramsetu-ai:latest';
   try {
     const cfgRes = await fetch('/api/config', { cache: 'no-store' });
     if (cfgRes && cfgRes.ok) {
       const cfg = await cfgRes.json();
+      if (cfg.default_model) {
+        defaultModel = cfg.default_model;
+      }
       if (cfg.gemini_key) {
         RUNTIME_GEMINI_KEY = cfg.gemini_key;
         localStorage.setItem('gramsetu_gemini_key', cfg.gemini_key);
@@ -43,31 +48,46 @@ async function initOllamaProbe() {
     if (res && res.ok) {
       const data = await res.json();
       const models = data.models || [];
-      const hasGemini = models.some(m => m.name && m.name.includes('gemini'));
-      if (hasGemini) {
-        APP_STATE.activeModel = 'gemini-3.8-flash';
-        APP_STATE.engineMode = 'gemini';
-        if (modelLabel) modelLabel.innerText = 'GRAM Setu (Gemini 3.8 Flash)';
-        if (sidebarStatus) sidebarStatus.innerText = 'Gemini 3.8 Flash • Active';
-      } else {
-        const bestQwen = models.find(m => m.name.includes('qwen2.5:3b') || m.name.includes('qwen2.5:1.5b') || m.name.includes('llama3.2') || m.name.includes('qwen'));
-        if (bestQwen) {
-          APP_STATE.activeModel = bestQwen.name;
-          APP_STATE.engineMode = 'ollama';
-          if (modelLabel) modelLabel.innerText = `GRAM Setu (${APP_STATE.activeModel})`;
-          if (sidebarStatus) sidebarStatus.innerText = `${APP_STATE.activeModel} • Active`;
-        }
+      const ollamaModels = models.filter(m => m.name && !m.name.includes('gemini') && !m.name.includes('embed'));
+      const preferredOrder = [defaultModel, 'gramsetu-ai:latest', 'qwen2.5:7b', 'qwen3.5:4b', 'qwen2.5:3b'];
+      let chosen = null;
+      for (const candidate of preferredOrder) {
+        chosen = ollamaModels.find(m => m.name === candidate || m.name.startsWith(candidate));
+        if (chosen) break;
+      }
+      if (!chosen && ollamaModels.length > 0) chosen = ollamaModels[0];
+
+      if (chosen) {
+        APP_STATE.activeModel = chosen.name;
+        APP_STATE.engineMode = 'ollama';
+        if (modelLabel) modelLabel.innerText = `GRAM Setu (${chosen.name})`;
+        if (sidebarStatus) sidebarStatus.innerText = `${chosen.name} • Active`;
+      }
+
+      if (modelMenu && ollamaModels.length > 0) {
+        const itemsHtml = ollamaModels.map(m => {
+          const isActive = m.name === APP_STATE.activeModel ? ' active' : '';
+          const paramSize = m.details?.parameter_size ? ` • ${escapeHTML(m.details.parameter_size)}` : '';
+          const subText = m.name.startsWith('gramsetu-ai')
+            ? 'Adaptive Multi-Personality & In-the-Box Local Engine'
+            : `Local Ollama LLM${paramSize}`;
+          return `<div class="model-option${isActive}" onclick="setModel('${escapeHTML(m.name)}')">
+            <div class="opt-title">${escapeHTML(m.name)}</div>
+            <div class="opt-sub">${subText}</div>
+          </div>`;
+        }).join('') + `
+          <div class="model-option" onclick="setModel('offline')">
+            <div class="opt-title">GRAM Setu - Built-in Offline Engine</div>
+            <div class="opt-sub">Zero-latency embedded tools & RAG (100% Air-Gapped)</div>
+          </div>`;
+        modelMenu.innerHTML = itemsHtml;
       }
     }
   } catch (err) {
-    if (RUNTIME_GEMINI_KEY) {
-      APP_STATE.activeModel = 'gemini-3.8-flash';
-      APP_STATE.engineMode = 'gemini';
-      if (modelLabel) modelLabel.innerText = 'GRAM Setu (Gemini 3.8 Flash • Direct)';
-      if (sidebarStatus) sidebarStatus.innerText = 'Gemini 3.8 Flash • Cloud Active';
-    } else {
-      if (modelLabel) modelLabel.innerText = 'GRAM Setu (Offline Engine)';
-    }
+    APP_STATE.activeModel = 'offline';
+    APP_STATE.engineMode = 'offline';
+    if (modelLabel) modelLabel.innerText = 'GRAM Setu (Offline Engine)';
+    if (sidebarStatus) sidebarStatus.innerText = 'Offline Engine • Ready';
   }
 }
 
@@ -914,7 +934,7 @@ function renderProcessingMetadata(meta, thinkContentEl, toolsBarEl, messageBubbl
     ${stepsHtml}
     <div class="think-step-item">
       <span class="think-step-badge">INTENT</span>
-      <span class="think-step-text"><strong>${escapeHTML(meta.intent)}</strong> (Tone: ${escapeHTML(meta.tone)})</span>
+      <span class="think-step-text"><strong>${escapeHTML(meta.intent)}</strong> (Tone: ${escapeHTML(meta.tone)}${meta.persona ? ` • Persona: ${escapeHTML(meta.persona)}` : ''})</span>
     </div>
     <div class="think-step-item">
       <span class="think-step-badge">LANGUAGE</span>
@@ -1061,10 +1081,43 @@ function speakMessageAudio(btn) {
 // ==================== CLEAN MARKDOWN RENDERING ====================
 function renderMarkdownHTML(text) {
   if (!text) return '';
-  let out = escapeHTML(text);
+  let out = escapeHTML(String(text).replace(/\r\n/g, '\n'));
 
-  out = out.replace(/```(\w*)\n([\s\S]*?)```/g, function(match, lang, code) {
-    return `<pre class="md-code-block"><div class="code-header"><span>${lang || 'CODE'}</span></div><code>${code.trim()}</code></pre>`;
+  // Extract fenced code blocks into placeholders so inline rules don't corrupt code
+  const codePlaceholders = [];
+  out = out.replace(/```([a-zA-Z0-9_+-]*)\n([\s\S]*?)```/g, function(match, lang, code) {
+    const idx = codePlaceholders.length;
+    codePlaceholders.push(`<pre class="md-code-block"><div class="code-header"><span>${lang || 'CODE'}</span></div><code>${code.trim()}</code></pre>`);
+    return `@@CODE_BLOCK_${idx}@@`;
+  });
+
+  // Handle unclosed trailing fence cleanly while streaming
+  out = out.replace(/```([a-zA-Z0-9_+-]*)\n([\s\S]*)$/g, function(match, lang, code) {
+    const idx = codePlaceholders.length;
+    codePlaceholders.push(`<pre class="md-code-block"><div class="code-header"><span>${lang || 'CODE'}</span></div><code>${code.trim()}</code></pre>`);
+    return `@@CODE_BLOCK_${idx}@@`;
+  });
+
+  // Render Markdown tables cleanly inside scrollable .md-table-wrap
+  out = out.replace(/((?:^\|.*\|\s*$\n?){2,})/gim, function(tableBlock) {
+    const rows = tableBlock.trim().split('\n').filter(r => r.trim().startsWith('|'));
+    if (rows.length < 2) return tableBlock;
+    const isSep = r => /^\|[\s:\-\|]+\|$/.test(r.trim());
+    let html = '<div class="md-table-wrap"><table class="md-table">';
+    let headerDone = false;
+    for (let i = 0; i < rows.length; i++) {
+      if (isSep(rows[i])) continue;
+      const cells = rows[i].trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+      if (!headerDone && i === 0 && rows[1] && isSep(rows[1])) {
+        html += '<thead><tr>' + cells.map(c => `<th>${c}</th>`).join('') + '</tr></thead><tbody>';
+        headerDone = true;
+      } else {
+        if (!headerDone) { html += '<tbody>'; headerDone = true; }
+        html += '<tr>' + cells.map(c => `<td>${c}</td>`).join('') + '</tr>';
+      }
+    }
+    html += '</tbody></table></div>';
+    return html;
   });
 
   out = out.replace(/^### (.*$)/gim, '<h4 class="md-heading">$1</h4>');
@@ -1075,11 +1128,15 @@ function renderMarkdownHTML(text) {
   out = out.replace(/\*(.*?)\*/g, '<em>$1</em>');
   out = out.replace(/`([^`]+)`/g, '<code class="md-code">$1</code>');
 
-  out = out.replace(/^\s*[•\-]\s+(.*$)/gim, '<div class="md-bullet"><span class="md-bullet-dot">•</span><span>$1</span></div>');
+  out = out.replace(/^\s*[•\-\*]\s+(.*$)/gim, '<div class="md-bullet"><span class="md-bullet-dot">•</span><span>$1</span></div>');
   out = out.replace(/^\s*(\d+)\.\s+(.*$)/gim, '<div class="md-num-item"><span class="md-num-badge">$1.</span><span>$2</span></div>');
 
   out = out.replace(/\n\n+/g, '<div class="md-spacer"></div>');
   out = out.replace(/\n/g, '<br>');
+
+  codePlaceholders.forEach((block, idx) => {
+    out = out.replace(`@@CODE_BLOCK_${idx}@@`, block);
+  });
 
   return out;
 }

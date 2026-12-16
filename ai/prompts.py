@@ -1,13 +1,10 @@
 """
-GramSetu AI - Master Cognitive Reasoning & Chain-of-Thought (CoT) Engine
-Delivers high-accuracy, deeply reasoned, multidisciplinary intelligence across all domains.
-Features:
-- Step-by-step reasoning architecture (Soch-Vichar & Problem Deconstruction)
-- Zero-hallucination factual grounding for Agriculture, IoT/Hardware, Coding, Medicine, and Governance
-- Adaptive multi-dialect fluency (Hindi, Hinglish, Punjabi, English)
+GramSetu AI - Adaptive Persona & In-the-Box Reasoning Prompt Builder
+Delivers grounded, tightly scoped ("in-the-box"), human-adaptive responses across all topics.
 """
 
 import re
+
 
 def build_messages_for_ollama(routing_info: dict, recent_history: list) -> list:
     out_lang = routing_info.get("output_language", "english")
@@ -16,79 +13,66 @@ def build_messages_for_ollama(routing_info: dict, recent_history: list) -> list:
     tool_results = routing_info.get("tool_results", [])
     intent = routing_info.get("intent", "general_discussion")
     raw_prompt = routing_info.get("original_prompt", "")
+    persona = routing_info.get("persona", {})
     clean_lower = raw_prompt.lower()
 
-    # Detect greeting / trivial interaction vs substantive query
-    is_greeting = intent == "greeting" or bool(re.search(r'^(hi|hello|hey|namaste|pranam|ram ram|sat sri akal|kya haal|kese ho|kaise ho)\b', clean_lower))
+    is_greeting = intent == "greeting" or bool(
+        re.search(r'^(hi|hello|hey|namaste|pranam|ram ram|sat sri akal|kya haal|kese ho|kaise ho)\b', clean_lower)
+    )
 
-    # ==================== 1. LANGUAGE & DIALECT DIRECTIVE ====================
+    # 1. Language & Dialect Directive
     if out_lang == "hinglish":
         lang_rule = (
-            "LANGUAGE & DIALECT DIRECTIVE: Natural, fluent Conversational Hinglish (Roman Hindi).\n"
-            "• Tone: Respectful, knowledgeable, practical, and highly empathetic (like a senior expert agricultural & tech mentor).\n"
-            "• Keep technical/botanical/drug/code terms in precise English (e.g., 'Propiconazole', 'DAP', 'ESP32', 'FastAPI', 'Time Complexity').\n"
-            "• Use clear sentences that a common citizen as well as a technical person can easily follow."
+            "LANGUAGE: Reply in natural, clear Conversational Hinglish (Roman Hindi). "
+            "Keep technical, code, chemical, and medical terms in standard English."
         )
     elif out_lang == "hindi":
         lang_rule = (
-            "LANGUAGE & DIALECT DIRECTIVE: स्पष्ट, शुद्ध, प्रामाणिक एवं सरल देवनागरी हिंदी।\n"
-            "• शैली: आदरणीय, मार्गदर्शक, वैज्ञानिक एवं व्यावहारिक।\n"
-            "• तकनीकी व दवाइयों के नाम देवनागरी के साथ कोष्ठक में अंग्रेजी में भी लिखें ताकि किसान/उपयोगकर्ता को स्पष्ट रहे।"
+            "LANGUAGE: स्पष्ट, सरल और स्वाभाविक देवनागरी हिंदी में उत्तर दें। "
+            "दवाइयों, रसायनों या तकनीकी शब्दों के अंग्रेजी नाम कोष्ठक में लिखें।"
         )
     elif out_lang == "punjabi":
         lang_rule = (
-            "LANGUAGE DIRECTIVE: Strictly natural, polite Punjabi in Gurmukhi script (ਪੰਜਾਬੀ).\n"
-            "• ਸ਼ੈਲੀ: ਸਤਿਕਾਰਯੋਗ, ਸਪੱਸ਼ਟ, ਵਿਗਿਆਨਕ ਅਤੇ ਲਾਭਦਾਇਕ।"
+            "LANGUAGE: Reply strictly in polite, natural Punjabi (Gurmukhi script ਪੰਜਾਬੀ)."
         )
     else:
-        lang_rule = (
-            "LANGUAGE DIRECTIVE: Polished, authoritative, highly articulative, and structured English."
-        )
+        lang_rule = "LANGUAGE: Reply in clear, natural, well-structured English."
 
-    # ==================== 2. MASTER REASONING & DEPTH DIRECTIVE ====================
+    # 2. Strict "In-the-Box" Grounding & Scope Discipline
     if is_greeting:
-        reasoning_rule = (
-            "REASONING & FORMATTING MODE: WARM COURTEOUS GREETING.\n"
-            "• Respond warmly and respectfully in 1-2 sentences.\n"
-            "• Ask how you can help them today with farming, technology, government schemes, or calculations."
+        scope_rule = (
+            "IN-THE-BOX MODE (GREETING):\n"
+            "• Reply warmly in 1-2 short sentences matching the user's personality and ask how you can help."
         )
     else:
-        reasoning_rule = (
-            "REASONING & FORMATTING MODE: DEEP REASONING & HIGH-ACCURACY KNOWLEDGE (SOCH-VICHAR):\n"
-            "1. THINK STEP-BY-STEP: Thoroughly deconstruct the question, determine root cause, requirements, and optimal solution.\n"
-            "2. DIRECT ACTIONABLE SOLUTION: State the primary answer, recommendation, chemical dose, pinout, or algorithm right at the start.\n"
-            "3. STEP-BY-STEP BREAKDOWN: Explain *how* and *why* it works in clear numbered steps or structured sections with emojis (🌾, ⚙️, 🧪, 💡, ⚠️).\n"
-            "4. EXACT SPECIFICATIONS: Always give exact quantities (kg/acre, ml/L of water, GPIO pin numbers, syntax, eligibility criteria, portal names).\n"
-            "5. PRECAUTIONS & SAFETY: Conclude with practical warnings, safety tips, optimal timings, or doctor/expert disclaimers where relevant.\n"
-            "6. NO HALF-ANSWERS: Never give incomplete or vague answers. Deliver a thoroughly satisfying, complete master-grade response."
+        scope_rule = (
+            "IN-THE-BOX MODE (STRICT FOCUS & ZERO DRIFT):\n"
+            "1. ANSWER ONLY WHAT WAS ASKED: Stay strictly inside the user's question. Do NOT go off-topic, invent unrelated sections, or pad with robotic filler.\n"
+            "2. MATCH COMPLEXITY TO THE QUESTION: Give a crisp 2-5 line answer for simple factual/everyday questions; give clean numbered steps or code only when the task requires it.\n"
+            "3. GENERAL & DOMAIN COVERAGE: Whether the question is about daily life, science, history, coding, math, farming, business, hardware, or health, answer it directly and accurately.\n"
+            "4. NO HALLUCINATION: Never invent fake facts, URLs, APIs, or chemical dosages. If a key detail is missing or uncertain, say so briefly."
         )
 
-    # ==================== 3. CONVERSATIONAL CONTINUITY ====================
-    continuity_rule = (
-        "CONVERSATIONAL CONTINUITY:\n"
-        "• This is an active ongoing dialogue. Seamlessly connect with previous turns if the user asks a follow-up or uses pronouns ('isme', 'isko', 'that').\n"
-        "• If the user switches to a completely new topic, transition immediately to the new topic with full focus."
+    # 3. Task-Specific Focus
+    task_map = {
+        "simple_transformation": "TASK: Output the exact requested translation or text transformation cleanly.",
+        "coding_technical": "TASK [Software/Coding]: Give clean, working code and a concise explanation of how it works.",
+        "tech_hardware": "TASK [IoT/Hardware]: Provide exact pin connections (VCC, GND, GPIO), voltage safety, and clean working code.",
+        "agriculture": "TASK [Agriculture]: Give practical seed rate, fertilizer schedule, or pest/disease dosage tailored to the user's crop, land, and soil.",
+        "medical": "TASK [First Aid & Health]: Put immediate safe action steps and red-flag warnings first, with a clear doctor consultation note.",
+        "first_aid": "TASK [First Aid & Health]: Put immediate safe action steps and red-flag warnings first, with a clear doctor consultation note.",
+        "pharmaceutical": "TASK [Medicine Info]: Explain usage, standard precautions, and advise consulting a qualified doctor/pharmacist.",
+        "government_scheme": "TASK [Govt Schemes]: State eligibility, exact benefit, required documents, and official portal concisely.",
+        "math_calculation": "TASK [Math/Conversion]: Show the exact calculation steps and final result clearly.",
+    }
+    intent_rule = task_map.get(
+        intent,
+        "TASK: Give a direct, accurate, helpful answer tailored to the user's exact question and context."
     )
 
-    # ==================== 4. DOMAIN GROUNDING ====================
-    if intent == "simple_transformation":
-        intent_rule = "TASK: Output the exact requested transliteration, translation, or text transformation."
-    elif intent == "coding_technical":
-        intent_rule = "TASK: [Software/Coding] Provide robust, production-ready code with step-by-step logic, complexity analysis, and edge cases."
-    elif intent == "tech_hardware":
-        intent_rule = "TASK: [IoT/Electronics] Provide exact pin-to-pin wiring (VCC, GND, GPIO), circuit logic, and complete working code."
-    elif intent == "agriculture":
-        intent_rule = "TASK: [Agriculture/Agronomy] Provide scientific seed rate, fertilizer schedule (Basal & Top dressing), irrigation stages, and pest control with exact trade names & dosages."
-    elif intent in ["medical", "first_aid"]:
-        intent_rule = "TASK: [Emergency First Aid & Health] Provide immediate life-saving first-aid protocol, standard adult OTC doses, red-flag symptoms, and mandatory doctor consultation warning."
-    elif intent == "government_scheme":
-        intent_rule = "TASK: [Government Schemes] State exact financial benefit, eligibility conditions, required documents, and official application portal step-by-step."
-    elif intent == "math_calculation":
-        intent_rule = "TASK: [Mathematics & Conversions] Show complete step-by-step calculations with exact conversion formulas and regional standards."
-    else:
-        intent_rule = "TASK: Provide a comprehensive, accurate, step-by-step reasoned answer covering all dimensions of the query."
-
-    # ==================== 5. CONTEXT & MEMORY INTEGRATION ====================
+    # 4. Adaptive Persona + Memory + Verified Ground Truth
+    persona_str = persona.get("adaptation_prompt", "")
+    tone_line = f"TONE NOTE: {tone_style}" if tone_style else ""
     mem_parts = [f"{k}: {v}" for k, v in memories.items()]
     mem_str = f"\n[User Profile Context: {', '.join(mem_parts)}]" if mem_parts else ""
 
@@ -98,33 +82,42 @@ def build_messages_for_ollama(routing_info: dict, recent_history: list) -> list:
     tool_str = ""
     if tool_results:
         tool_blocks = [f"--- {t['tool_name']} ---\n{t['result']}" for t in tool_results]
-        tool_str = "\n\n[Verified Ground Truth Knowledge Matrix]:\n" + "\n\n".join(tool_blocks)
+        tool_str = (
+            "\n\n[Verified Reference Context — use ONLY the parts directly relevant to the user's question. "
+            "CRITICAL: Keep all calculated numbers, dosages, and units EXACT as given here; never re-multiply or alter them]:\n"
+            + "\n\n".join(tool_blocks)
+        )
 
-    system_prompt = (
-        f"You are GramSetu AI (ग्रामसेतु एआई), an elite, deeply thoughtful, multidisciplinary artificial intelligence assistant.\n"
-        f"You serve farmers, students, rural innovators, engineers, and citizens with uncompromising accuracy and deep reasoning.\n\n"
-        f"{reasoning_rule}\n\n"
-        f"{lang_rule}\n\n"
-        f"{continuity_rule}\n\n"
-        f"{intent_rule}"
-        f"{lora_str}"
-        f"{mem_str}"
-        f"{tool_str}"
+    system_prompt = "\n\n".join(
+        part for part in [
+            "You are GramSetu AI (ग्रामसेतु एआई), an intelligent, grounded, human-adaptive AI assistant.",
+            scope_rule,
+            lang_rule,
+            intent_rule,
+            persona_str,
+            tone_line,
+            (
+                "CONVERSATIONAL CONTINUITY: Focus strictly on the latest user message. "
+                "Only reference earlier messages if the latest message explicitly continues that same topic; "
+                "never repeat or drift back to an older question."
+            ),
+            f"{lora_str}{mem_str}{tool_str}".strip(),
+        ] if part and part.strip()
     )
 
     messages = [{"role": "system", "content": system_prompt}]
 
-    # Append recent conversation turns
-    for turn in recent_history[-8:]:
-        messages.append({
-            "role": turn.get("role", "user"),
-            "content": turn.get("content", "")
-        })
+    for turn in recent_history[-6:]:
+        content = (turn.get("content") or "").strip()
+        if content:
+            messages.append({
+                "role": turn.get("role", "user"),
+                "content": content,
+            })
 
-    # Append current prompt
     messages.append({
         "role": "user",
-        "content": routing_info.get("resolved_prompt", raw_prompt)
+        "content": routing_info.get("resolved_prompt", raw_prompt),
     })
 
     return messages

@@ -1,243 +1,303 @@
 #!/usr/bin/env python3
 """
-GramSetu AI - 10-Lakh Persona Dataset Generator
-Synthesizes rich, diverse multi-dialect, multi-parameter training examples covering:
-- Dialects: Bhojpuri, Haryanvi, Rajasthani, Bihari, Bundelkhandi, Hinglish, Shuddh Hindi, Punjabi, Broken English
-- Parameters: Land area (Bigha/Acre), Soil types, Crop stages, Weather/Climate, Budgets, Microcontroller pins
-- Domains: Agriculture, Animal Husbandry, IoT & Hardware, Coding, Biology, Pharmacy, Emergency First Aid
+GramSetu AI - Clean Multi-Domain & Multi-Personality LoRA Dataset Generator
+Produces aligned, zero-contradiction instruction/output pairs for SFT/LoRA training across:
+- Agriculture (exact scaled seed/fertilizer math, disease cure, irrigation)
+- Regional Dialects (Bhojpuri, Haryanvi, Rajasthani, Hinglish, Shuddh Hindi, Punjabi, English)
+- Human Personalities (Farmer, Student, Developer, Elder, Business Owner, Caregiver, Urgent)
+- Coding, IoT/Hardware, Science, Math, Government Schemes, First Aid, Everyday Q&A
 """
 
-import os
-import sys
 import json
+import os
 import random
+import sys
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
 DATASET_DIR = os.path.join(BASE_DIR, "dataset")
 os.makedirs(DATASET_DIR, exist_ok=True)
 OUTPUT_FILE = os.path.join(DATASET_DIR, "train_10lakh_personas.jsonl")
 
-# Templates for multi-dialect prompt variations
-DIALECT_STYLES = {
+DISEASE_TEMPLATES = {
     "bhojpuri": [
-        "भैया {crop} में {problem} लागल बा, का करे के चाहीं? {parameter}",
-        "{crop} के खेती करे के बा, {parameter} बा, खाद और बीज के हिसाब बतावा।",
-        "अरे मालिक, {parameter} में {crop} बोए के बा, पानी कब कब दिहल जाई?"
+        "भैया {crop} में {problem} लागल बा, का करे के चाहीं? ({param})",
+        "हमार {param} में {crop} लागल बा आ ओमे {problem} हो गइल बा, कवन दवाई छींटीं?",
     ],
     "haryanvi": [
-        "भाई {crop} म्ह {problem} आरया सै, के इलाज करूँ? {parameter}",
-        "{crop} बोणी सै {parameter}, बीज अर खाद का पक्का जुगाड़ बता दे।",
-        "ताऊ {parameter} सै म्हारे धोरे, {crop} म्ह पहला पाणी कद लगाणा सै?"
+        "भाई {crop} म्ह {problem} आरया सै, के इलाज करूँ? ({param})",
+        "ताऊ {param} सै म्हारे धोरे, {crop} म्ह {problem} का पक्का इलाज बता दे।",
     ],
     "rajasthani": [
-        "भाईजी {crop} मांय {problem} लागगी, कांई दवाई छांटणी पड़ेली? {parameter}",
-        "{parameter} जमीन है, {crop} री खेती रो पूरो ब्योरो बताओ सा।",
-        "सा {crop} मांय रोग लागग्यो, {parameter} है, बताओ कांई करां?"
+        "भाईजी {crop} मांय {problem} लागगी, कांई दवाई छांटणी पड़ेली? ({param})",
+        "सा {crop} मांय {problem} रोग दिख रह्यो है, {param} है, सही उपाय बताओ।",
     ],
     "hinglish": [
-        "Bhai mere {crop} me {problem} ho raha hai, kya spray karun? {parameter}",
-        "{crop} ki kheti karni hai {parameter}, seed rate aur fertilizer schedule batao.",
-        "{parameter} hai mere paas, {crop} me irrigation aur khad ka exact hisab chahiye."
+        "Bhai mere {crop} me {problem} ho raha hai, kya spray karun? ({param})",
+        "{crop} crop me {problem} aa gaya hai ({param}), exact solution batao.",
     ],
     "hindi": [
-        "{crop} में {problem} का लक्षण दिख रहा है, इसका सटीक उपचार क्या है? {parameter}",
-        "{parameter} में {crop} की वैज्ञानिक खेती की संपूर्ण विधि (खाद, बीज, सिंचाई) बताइए।",
-        "नमस्ते, {crop} की फसल में {problem} की रोकथाम हेतु कौन सा कीटनाशक या फफूंदनाशक डालें? {parameter}"
-    ]
+        "{crop} में {problem} का लक्षण दिख रहा है, इसका सटीक उपचार क्या है? ({param})",
+        "नमस्ते, {crop} की फसल में {problem} की रोकथाम के लिए सही दवा और मात्रा बताएं। ({param})",
+    ],
+}
+
+CULTIVATION_TEMPLATES = {
+    "bhojpuri": [
+        "{crop} के खेती करे के बा, {param}, खाद और बीज के सही हिसाब बतावा।",
+        "भैया {param} में {crop} बोए के बा, प्रति एकड़ बीज दर आ सिंचाई बतावा।",
+    ],
+    "haryanvi": [
+        "{crop} बोणी सै, {param}, बीज अर खाद का पक्का हिसाब बता दे।",
+        "म्हारे धोरे {param}, {crop} के लिए कितना बीज और खाद चाहिए?",
+    ],
+    "rajasthani": [
+        "{param} है, {crop} री खेती खातर बीज अर खाद रो पूरो हिसाब बताओ सा।",
+    ],
+    "hinglish": [
+        "{crop} ki kheti karni hai ({param}), seed rate aur fertilizer schedule batao.",
+        "{param} hai mere paas, {crop} me beej aur khad kitni lagegi?",
+    ],
+    "hindi": [
+        "{param} में {crop} की बुवाई के लिए बीज दर और उर्वरक (खाद) की सटीक मात्रा बताइए।",
+    ],
 }
 
 CROPS_DATA = [
     {
         "crop": "गेहूं (Wheat)",
-        "problems": ["पीला रतुआ (Yellow Rust)", "दीमक (Termites)", "खरपतवार (Phalaris minor / गुल्ली डंडा)", "कल्ले कम निकलना"],
-        "solutions": {
-            "पीला रतुआ (Yellow Rust)": "पत्तियों पर पीला पाउडर दिखने पर **Propiconazole 25% EC (Tilt)** @ 200 मिली को 200 लीटर पानी में मिलाकर प्रति एकड़ तुरंत स्प्रे करें।",
-            "दीमक (Termites)": "बुवाई से पहले बीज को **Chlorpyrifos 20% EC** @ 4ml प्रति किलो बीज से उपचारित करें। खड़ी फसल में 1 लीटर Chlorpyrifos सिंचाई के पानी के साथ चलाएं।",
-            "खरपतवार (Phalaris minor / गुल्ली डंडा)": "बुवाई के 30-35 दिन पर **Clodinafop 15% WP** @ 160g प्रति एकड़ या **Sulfosulfuron 75% WG** @ 13.5g प्रति एकड़ 150 लीटर पानी में स्प्रे करें।",
-            "कल्ले कम निकलना": "21 दिन की CRI अवस्था पर पहली सिंचाई करें और प्रति एकड़ 1 बैग यूरिया (45kg) + 5kg जिंक सल्फेट डालें।"
+        "seed_kg_per_acre": (40, 45),
+        "dap_bags_per_acre": 1.0,
+        "urea_bags_per_acre": 2.0,
+        "mop_kg_per_acre": 25,
+        "irrigation": "पहली सिंचाई बुवाई के 20-25 दिन बाद (CRI अवस्था) पर करना सबसे जरूरी है; कुल 5-6 सिंचाइयां दें।",
+        "problems": {
+            "पीला रतुआ (Yellow Rust)": "पत्तियों पर पीला पाउडर दिखने पर **Propiconazole 25% EC (Tilt)** @ **200 ml** को **200 लीटर पानी** में मिलाकर प्रति एकड़ साफ मौसम में स्प्रे करें। अतिरिक्त यूरिया न डालें।",
+            "दीमक (Termites)": "बुवाई से पहले बीज को **Chlorpyrifos 20% EC** @ **4 ml प्रति किलो बीज** से उपचारित करें। खड़ी फसल में **1 लीटर Chlorpyrifos** प्रति एकड़ सिंचाई के पानी के साथ चलाएं।",
+            "गुल्ली डंडा (Phalaris minor)": "बुवाई के 30-35 दिन पर **Clodinafop 15% WP** @ **160 g** या **Sulfosulfuron 75% WG** @ **13.5 g** प्रति एकड़ 150 लीटर पानी में स्प्रे करें।",
+            "कल्ले कम निकलना": "21 दिन की CRI अवस्था पर पहली सिंचाई करें और प्रति एकड़ **1 बैग यूरिया (45 kg)** + **5 kg जिंक सल्फेट** दें।",
         },
-        "base_seed_per_acre": "40-45 kg",
-        "fertilizer": "1 बैग DAP (50kg) + 1 बैग MOP (30kg) बुवाई के समय, तथा 2 बैग यूरिया दो भागों में (21 दिन और 45 दिन पर)।"
     },
     {
         "crop": "सरसों (Mustard)",
-        "problems": ["माहू / चेपा (Aphids)", "सफेद रोली (White Rust)", "पाला / ठंड (Frost)"],
-        "solutions": {
-            "माहू / चेपा (Aphids)": "माहू दिखने पर **Dimethoate 30% EC** @ 300ml या **Imidacloprid 17.8% SL** @ 60-70ml प्रति एकड़ 150-200 लीटर पानी में मिलाकर छिड़कें।",
-            "सफेद रोली (White Rust)": "पत्तियों के नीचे सफेद फफोले दिखने पर **Mancozeb 75% WP (Indofil M-45)** @ 600g प्रति एकड़ 200L पानी में स्प्रे करें।",
-            "पाला / ठंड (Frost)": "ठंड और पाले की संभावना होने पर खेत में हल्की सिंचाई करें तथा 0.1% गंधक का तेजाब (Sulfuric Acid - 1ml/L पानी) या घुलनशील सल्फर 80% WDG @ 1kg/एकड़ स्प्रे करें।"
+        "seed_kg_per_acre": (1.5, 2.0),
+        "dap_bags_per_acre": 1.0,
+        "urea_bags_per_acre": 1.0,
+        "mop_kg_per_acre": 20,
+        "irrigation": "बुवाई के 30-35 दिन बाद (फूल आने से पहले) पहली सिंचाई और फली बनते समय दूसरी सिंचाई करें।",
+        "problems": {
+            "माहू / चेपा (Aphids)": "माहू दिखने पर **Dimethoate 30% EC** @ **250-300 ml** या **Imidacloprid 17.8% SL** @ **60-70 ml** प्रति एकड़ 150-200 लीटर पानी में छिड़कें।",
+            "सफेद रोली (White Rust)": "पत्तियों के नीचे सफेद फफोले दिखने पर **Mancozeb 75% WP** @ **600 g** प्रति एकड़ 200 लीटर पानी में स्प्रे करें।",
+            "पाला / ठंड (Frost)": "पाले की संभावना पर खेत में हल्की सिंचाई करें तथा घुलनशील **सल्फर 80% WDG @ 1 kg/एकड़** का छिड़काव करें।",
         },
-        "base_seed_per_acre": "1.5-2 kg",
-        "fertilizer": "1 बैग SSP (50kg) + आधा बैग DAP (25kg) + 1 बैग यूरिया बुवाई के समय, फूल आने से पहले दूसरा यूरिया।"
     },
     {
         "crop": "धान (Paddy/Rice)",
-        "problems": ["तना छेदक (Stem Borer)", "ब्लास्ट रोग (Blast Disease)", "शीथ ब्लाइट (Sheath Blight)"],
-        "solutions": {
-            "तना छेदक (Stem Borer)": "डेड हार्ट दिखने पर **Cartap Hydrochloride 4% G (Padan)** @ 7.5kg प्रति एकड़ खेत में बालू मिलाकर छिड़कें या **Chlorantraniliprole 18.5% SC (Coragen)** @ 60ml/एकड़ स्प्रे करें।",
-            "ब्लास्ट रोग (Blast Disease)": "आंख जैसे धब्बे बनने पर **Tricyclazole 75% WP (Baan/Beam)** @ 120g प्रति एकड़ 200L पानी में मिलाकर छिड़काव करें।",
-            "शीथ ब्लाइट (Sheath Blight)": "तने पर सर्पिलाकार धब्बे दिखने पर **Validamycin 3% L** @ 400ml या **Azoxystrobin 18.2% + Difenoconazole 11.4% SC (Amistar Top)** @ 200ml/एकड़ स्प्रे करें।"
+        "seed_kg_per_acre": (6, 10),
+        "dap_bags_per_acre": 1.0,
+        "urea_bags_per_acre": 2.0,
+        "mop_kg_per_acre": 30,
+        "irrigation": "रोपाई के शुरुआती 2 हफ्ते 2-3 सेमी पानी बनाए रखें; कल्ले फूटने और बाली निकलते समय नमी जरूरी है।",
+        "problems": {
+            "तना छेदक (Stem Borer)": "डेड हार्ट दिखने पर **Cartap Hydrochloride 4% G** @ **7.5 kg/एकड़** बालू में मिलाकर छिड़कें या **Chlorantraniliprole 18.5% SC (Coragen)** @ **60 ml/एकड़** स्प्रे करें।",
+            "ब्लास्ट रोग (Blast Disease)": "पत्तियों पर आंख जैसे धब्बे दिखने पर **Tricyclazole 75% WP** @ **120 g** प्रति एकड़ 200 लीटर पानी में स्प्रे करें।",
+            "शीथ ब्लाइट (Sheath Blight)": "तने पर धब्बे दिखने पर **Validamycin 3% L** @ **400 ml** या **Azoxystrobin + Difenoconazole** @ **200 ml/एकड़** स्प्रे करें।",
         },
-        "base_seed_per_acre": "6-8 kg (हाइब्रिड) या 15-20 kg (देसी)",
-        "fertilizer": "1 बैग DAP + 1 बैग MOP + 10kg जिंक सल्फेट (33%) रोपाई पर, 2 बैग यूरिया रोपाई के 20 और 45 दिन पर।"
-    }
+    },
 ]
 
 PARAMETERS_LIST = [
-    {"desc": "मेरे पास 3 एकड़ बलुई दोमट जमीन है", "mult": 3, "soil": "बलुई दोमट"},
-    {"desc": "मारे धोरै 5 एकड़ काली मिट्टी की जमीन सै", "mult": 5, "soil": "काली मिट्टी"},
-    {"desc": "2 बीघा जमीन बा, ट्यूबवेल के पानी बा", "mult": 0.4, "soil": "चिकनी दोमat"},
-    {"desc": "1 Acre sandy soil, drip irrigation installed", "mult": 1, "soil": "Sandy Loam"}
+    {"desc": "1 एकड़ दोमट जमीन", "acres": 1.0, "soil": "दोमट (Loamy)"},
+    {"desc": "3 एकड़ बलुई दोमट जमीन", "acres": 3.0, "soil": "बलुई दोमट (Sandy Loam)"},
+    {"desc": "5 एकड़ काली मिट्टी", "acres": 5.0, "soil": "काली मिट्टी (Black Soil)"},
+    {"desc": "2 बीघा (लगभग 1.25 एकड़) जमीन", "acres": 1.25, "soil": "दोमट (Loamy)"},
+    {"desc": "4 एकड़ खेत", "acres": 4.0, "soil": "सामान्य कृषि मिट्टी"},
 ]
 
-TECH_IOT_DATA = [
+GENERAL_AND_PERSONA_QA = [
+    # Casual Peer / Hinglish Coding
     {
-        "question": "Arduino se DHT22 Temperature & Humidity sensor connect karke OLED display pe kaise dikhayein?",
-        "solution": (
-            "⚙️ **Arduino Uno + DHT22 + 0.96 inch I2C OLED (SSD1306) Setup:**\n\n"
-            "1. **Circuit Wiring (पिन कनेक्शन):**\n"
-            "   • **DHT22:** VCC -> 5V, GND -> GND, Data -> Digital Pin D2 (10k Pull-up resistor between VCC & Data).\n"
-            "   • **OLED Display (I2C):** VCC -> 5V, GND -> GND, SCL -> A5, SDA -> A4.\n\n"
-            "2. **Libraries Required:** `Adafruit SSD1306`, `Adafruit GFX`, `DHT sensor library`.\n\n"
-            "3. **Arduino Code:**\n"
-            "```cpp\n"
-            "#include <Wire.h>\n"
-            "#include <Adafruit_GFX.h>\n"
-            "#include <Adafruit_SSD1306.h>\n"
-            "#include <DHT.h>\n\n"
-            "#define DHTPIN 2\n"
-            "#define DHTTYPE DHT22\n"
-            "DHT dht(DHTPIN, DHTTYPE);\n"
-            "Adafruit_SSD1306 display(128, 64, &Wire, -1);\n\n"
-            "void setup() {\n"
-            "  dht.begin();\n"
-            "  display.begin(SSD1306_SWITCHCAPVCC, 0x3C);\n"
-            "  display.clearDisplay();\n"
-            "  display.setTextColor(WHITE);\n"
-            "}\n\n"
-            "void loop() {\n"
-            "  float h = dht.readHumidity();\n"
-            "  float t = dht.readTemperature();\n"
-            "  display.clearDisplay();\n"
-            "  display.setTextSize(1);\n"
-            "  display.setCursor(0, 10);\n"
-            "  display.print(\"GramSetu Agri-IoT\");\n"
-            "  display.setTextSize(2);\n"
-            "  display.setCursor(0, 30);\n"
-            "  display.print(\"T: \"); display.print(t, 1); display.print(\" C\");\n"
-            "  display.setCursor(0, 50);\n"
-            "  display.print(\"H: \"); display.print(h, 1); display.print(\" %\");\n"
-            "  display.display();\n"
-            "  delay(2000);\n"
-            "}\n"
-            "```"
-        )
+        "instruction": "Bhai Python me list sort karne ka short code batao Hinglish me",
+        "input": "Persona: Developer | Friendly Peer | Hinglish",
+        "output": "Bhai, Python mein list sort karne ke 2 sabse seedhe tareeke hain:\n\n1. **Original list ko hi sort karne ke liye (`sort`):**\n```python\nnums = [5, 2, 9, 1]\nnums.sort()              # [1, 2, 5, 9]\nnums.sort(reverse=True)  # [9, 5, 2, 1]\n```\n2. **Nayi sorted list banane ke liye (`sorted`):**\n```python\nnums = [5, 2, 9, 1]\nnew_nums = sorted(nums)  # original nums change nahi hoga\n```",
+        "dialect": "hinglish",
+        "domain": "coding_technical",
     },
+    # Frustrated Debugger
     {
-        "question": "ESP32 se relay module aur soil moisture sensor se automated solar irrigation system kaise banayein?",
-        "solution": (
-            "🌿 **ESP32 Smart Solar Irrigation Controller Guide:**\n\n"
-            "1. **Wiring (पिन कनेक्शन):**\n"
-            "   • **Capacitive Soil Sensor:** VCC -> 3.3V, GND -> GND, AOUT -> GPIO 34 (Analog In).\n"
-            "   • **5V/3.3V Relay Module (Pump Control):** VCC -> 5V, GND -> GND, IN -> GPIO 23.\n\n"
-            "2. **Logic & Calibration:**\n"
-            "   • Dry Soil (सूखी मिट्टी) Sensor Value > 2800 -> Relay ON (Watering Starts).\n"
-            "   • Wet Soil (पर्याप्त नमी) Sensor Value < 1600 -> Relay OFF (Pump Stops)."
-        )
-    }
-]
-
-FIRST_AID_DATA = [
-    {
-        "question": "सांप के काटने (Snake Bite) पर तुरंत क्या प्राथमिक उपचार करना चाहिए?",
-        "solution": (
-            "🚨 **सांप काटने (Snake Bite) पर जीवन रक्षक प्राथमिक उपचार (Emergency Protocol):**\n\n"
-            "1. **तुरंत क्या करें (Do's - 'RIGHT' Protocol):**\n"
-            "   • **Reassure (धैर्य रखें):** पीड़ित को शांत रखें, घबराने से दिल की धड़कन तेज होती है और जहर तेजी से फैलता है।\n"
-            "   • **Immobilize (अंग को स्थिर रखें):** जिस हाथ या पैर में काटा है, उसे स्प्लिंट या पट्टी बांधकर बिना हिलाए दिल के स्तर से नीचे रखें।\n"
-            "   • **Get to Hospital:** तुरंत नजदीकी सरकारी अस्पताल ले जाएं जहां **Anti-Snake Venom (ASV)** उपलब्ध हो।\n\n"
-            "2. **क्या कभी न करें (Strict Don'ts - खतरनाक गलतियां):**\n"
-            "   • ❌ चीरा (Cut) न लगाएं, मुंह से चूसने की कोशिश न करें।\n"
-            "   • ❌ कसकर रस्सी या धागा (Tourniquet) न बांधें, इससे रक्त प्रवाह रुककर अंग सड़ सकता है।\n"
-            "   • ❌ बर्फ न लगाएं और झाड़-फूंक में समय बर्बाद न करें।"
-        )
+        "instruction": "Bhai mera python code me KeyError aa raha hai, dimag kharab ho gaya h, kaise fix karu?",
+        "input": "Persona: Developer | Reassuring Gentle | Frustrated",
+        "output": "Tension mat lo bhai, `KeyError` tab aata hai jab aap dictionary mein aisi key access karte ho jo usmein मौजूद hi nahi hai.\n\n**Turant fix karne ke 2 tareeke:**\n1. `dict['key']` ki jagah `.get()` use karo:\n```python\nval = data.get('user_id', 'default_value')  # Crash nahi hoga\n```\n2. Pehle check karo key hai ya nahi:\n```python\nprint(data.keys())  # Exact spelling aur case check karein\nif 'user_id' in data:\n    print(data['user_id'])\n```",
+        "dialect": "hinglish",
+        "domain": "coding_technical",
     },
+    # Child / Simple Science
     {
-        "question": "तेज बुखार (High Fever) और बदन दर्द में क्या प्राथमिक दवा और देखभाल करें?",
-        "solution": (
-            "🌡️ **तेज बुखार (Fever Management) प्राथमिक उपचार:**\n\n"
-            "1. **दवा (Adult Medicine):** **Paracetamol (500mg या 650mg)** आवश्यकतानुसार 6-8 घंटे में 1 गोली (दिन में अधिकतम 3-4 ग्राम)।\n"
-            "2. **सादे पानी की पट्टी (Sponging):** माथे, गर्दन और बगलों पर सामान्य नल के पानी की पट्टी रखें (बर्फ कभी न लगाएं)।\n"
-            "3. **तरल पदार्थ:** ORS का घोल, नींबू पानी या नारियल पानी खूब पिलाएं ताकि डिहाइड्रेशन न हो।\n"
-            "4. **डॉक्टर से संपर्क:** यदि बुखार 102°F से अधिक हो या 3 दिन से बना रहे, तो तुरंत रक्त जांच (मलेरिया/डेंगू/टाइफाइड) करवाएं।"
-        )
-    }
+        "instruction": "Why is the sky blue? Explain simply for a 10-year-old.",
+        "input": "Persona: Student | Simple Everyday | English",
+        "output": "Sunlight looks white, but it is actually a mix of all rainbow colors. When sunlight enters Earth's air, tiny gas molecules scatter short **blue** light waves in every direction much more than red or yellow light. That scattered blue light reaches your eyes from everywhere above, making the sky look blue!",
+        "dialect": "english",
+        "domain": "science",
+    },
+    # Hindi Science
+    {
+        "instruction": "Photosynthesis kya hota hai simple Hindi me bataiye?",
+        "input": "Persona: Student | Warm Mentor | Hindi",
+        "output": "**प्रकाश संश्लेषण (Photosynthesis)** वह प्रक्रिया है जिससे हरे पौधे सूर्य के प्रकाश, हवा की कार्बन डाइऑक्साइड ($CO_2$) और जड़ों से लिए गए पानी ($H_2O$) की मदद से अपना भोजन (ग्लूकोज़) बनाते हैं।\n\n• **समीकरण:** $6CO_2 + 6H_2O + \\text{सूर्य का प्रकाश} \\rightarrow C_6H_{12}O_6 + 6O_2$\n• इस प्रक्रिया में पौधे **ऑक्सीजन ($O_2$)** गैस छोड़ते हैं, जो हमारे सांस लेने के लिए जरूरी है।",
+        "dialect": "hindi",
+        "domain": "biology",
+    },
+    # Respectful Formal Professional
+    {
+        "instruction": "Sir, please write a 3-line polite leave application for tomorrow.",
+        "input": "Persona: Professional | Respectful Formal | English",
+        "output": "Respected Sir/Madam,\nI kindly request one day of leave tomorrow due to an urgent personal matter at home. I have completed today's priority tasks and will resume work promptly the following day; kindly grant my leave.",
+        "dialect": "english",
+        "domain": "formal_writing",
+    },
+    # Elder Citizen / Health / Simple Respectful Hindi
+    {
+        "instruction": "Beta mujhe subah khali pet BP ki goli leni chahiye ya nashte ke baad? Aaram se samjhao.",
+        "input": "Persona: Elder | Respectful Formal | Simple Everyday",
+        "output": "जी बिल्कुल, मैं आसान शब्दों में बताता हूँ:\n\n• ज्यादातर ब्लड प्रेशर (BP) की दवाइयाँ रोज़ **एक तय समय** पर ली जाती हैं—कुछ खाली पेट और कुछ नाश्ते के बाद।\n• यह आपकी गोली के नाम (जैसे Amlodipine, Telmisartan आदि) और डॉक्टर के पर्चे पर निर्भर करता है।\n• कृपया अपने डॉक्टर या फार्मासिस्ट से पूछकर वही समय रोज़ तय रखें और दवा अचानक बंद न करें।",
+        "dialect": "hindi",
+        "domain": "health",
+    },
+    # Shopkeeper / Business Math
+    {
+        "instruction": "Dukan me 800 rupaye ka saman 15% discount pe becha to kitne ka padega?",
+        "input": "Persona: Business Owner | Practical Stepwise | Hinglish",
+        "output": "800 रुपये पर **15% छूट** की गणना:\n\n1. **छूट की राशि:** $800 \\times \\frac{15}{100} = 120$ रुपये\n2. **अंतिम कीमत:** $800 - 120 = \\mathbf{680\\text{ रुपये}}$",
+        "dialect": "hinglish",
+        "domain": "math",
+    },
+    # Student / Math
+    {
+        "instruction": "Pythagoras theorem kya hota hai example ke sath samjhao.",
+        "input": "Persona: Student | Practical Stepwise | Hinglish",
+        "output": "**Pythagoras Theorem** right-angled triangle (90° वाले त्रिभुज) पर लागू होता है:\n\n$$\\text{Hypotenuse}^2 = \\text{Base}^2 + \\text{Height}^2 \\quad (c^2 = a^2 + b^2)$$\n\n• **Example:** अगर base $a = 3$ और height $b = 4$ है, तो:\n  $c^2 = 3^2 + 4^2 = 9 + 16 = 25 \\Rightarrow c = \\sqrt{25} = \\mathbf{5}$",
+        "dialect": "hinglish",
+        "domain": "math",
+    },
+    # Casual Daily Question
+    {
+        "instruction": "chai banane ki simple recipe batao 2 cup ke liye",
+        "input": "Persona: Casual Citizen | Friendly Peer | Hinglish",
+        "output": "2 कप बढ़िया चाय बनाने का आसान तरीका:\n\n1. पैन में **1 कप पानी** उबालें और उसमें **कुटी हुई अदरक + 1 इलायची** डालें।\n2. उबाल आने पर **2 चम्मच चायपत्ती** और **2 चम्मच चीनी** डालकर 1 मिनट पकाएं।\n3. अब **1.25 कप दूध** डालें और 2-3 मिनट धीमी आंच पर उबालकर छान लें।",
+        "dialect": "hinglish",
+        "domain": "daily_life",
+    },
+    # Hardware / IoT
+    {
+        "instruction": "Arduino se HC-SR04 ultrasonic sensor kaise connect karein?",
+        "input": "Persona: Maker IoT | Applied Technical | Hinglish",
+        "output": "📏 **Arduino + HC-SR04 Pin Connections & Code:**\n\n• **VCC** ➔ Arduino **5V**\n• **GND** ➔ Arduino **GND**\n• **Trig** ➔ Pin **9**\n• **Echo** ➔ Pin **10**\n\n```cpp\nconst int trigPin = 9, echoPin = 10;\nvoid setup() { pinMode(trigPin, OUTPUT); pinMode(echoPin, INPUT); Serial.begin(9600); }\nvoid loop() {\n  digitalWrite(trigPin, LOW); delayMicroseconds(2);\n  digitalWrite(trigPin, HIGH); delayMicroseconds(10);\n  digitalWrite(trigPin, LOW);\n  float cm = pulseIn(echoPin, HIGH) * 0.0343 / 2.0;\n  Serial.println(cm);\n  delay(300);\n}\n```",
+        "dialect": "hinglish",
+        "domain": "hardware_iot",
+    },
 ]
 
-def generate_full_dataset(target_count: int = 1200):
+
+def _fmt_num(val: float) -> str:
+    return str(int(val)) if abs(val - round(val)) < 1e-6 else f"{val:.2f}".rstrip("0").rstrip(".")
+
+
+def generate_full_dataset(target_count: int = 1500):
+    random.seed(42)
     dataset = []
 
-    # 1. Generate Agricultural Multi-Dialect Multi-Parameter combinations
-    for _ in range(target_count - 100):
-        crop_info = random.choice(CROPS_DATA)
-        prob = random.choice(crop_info["problems"])
-        sol = crop_info["solutions"][prob]
-        param = random.choice(PARAMETERS_LIST)
-        dialect = random.choice(list(DIALECT_STYLES.keys()))
-        template = random.choice(DIALECT_STYLES[dialect])
+    # 1. Exact Aligned Agricultural Disease & Cultivation Pairs
+    agri_budget = int(target_count * 0.65)
+    for idx in range(agri_budget):
+        crop_info = CROPS_DATA[idx % len(CROPS_DATA)]
+        param = PARAMETERS_LIST[(idx // len(CROPS_DATA)) % len(PARAMETERS_LIST)]
+        acres = param["acres"]
 
-        user_prompt = template.format(
-            crop=crop_info["crop"],
-            problem=prob,
-            parameter=param["desc"]
-        )
+        if idx % 2 == 0:
+            # Disease/Pest Query -> Exact Disease Cure (NEVER mismatched!)
+            prob_items = list(crop_info["problems"].items())
+            prob, sol = prob_items[(idx // (len(CROPS_DATA) * len(PARAMETERS_LIST))) % len(prob_items)]
+            dialect = list(DISEASE_TEMPLATES.keys())[idx % len(DISEASE_TEMPLATES)]
+            tmpl = DISEASE_TEMPLATES[dialect][idx % len(DISEASE_TEMPLATES[dialect])]
+            prompt = tmpl.format(crop=crop_info["crop"], problem=prob, param=param["desc"])
+            response = (
+                f"🌾 **{crop_info['crop']} — {prob} का सटीक उपचार:**\n\n"
+                f"• **दवा व मात्रा (प्रति एकड़):** {sol}\n"
+                f"• **आपकी जमीन ({param['desc']}, {param['soil']}):** छिड़काव सुबह ओस सूखने के बाद या शाम को शांत मौसम में करें।"
+            )
+            ctx = f"Land={acres} acres, Soil={param['soil']}, Topic=disease_control"
+        else:
+            # Seed & Fertilizer Cultivation Query -> Exact Scaled Math!
+            dialect = list(CULTIVATION_TEMPLATES.keys())[idx % len(CULTIVATION_TEMPLATES)]
+            tmpl = CULTIVATION_TEMPLATES[dialect][idx % len(CULTIVATION_TEMPLATES[dialect])]
+            prompt = tmpl.format(crop=crop_info["crop"], param=param["desc"])
 
-        response = (
-            f"🌾 **{crop_info['crop']} - {prob} का वैज्ञानिक समाधान व प्रबंधन:**\n\n"
-            f"📍 **आपकी स्थिति के अनुसार ({param['desc']}):**\n"
-            f"• **रोग/समस्या का उपचार:** {sol}\n"
-            f"• **खाद व पोषण:** {crop_info['fertilizer']}\n"
-            f"• **बीज दर:** {crop_info['base_seed_per_acre']} प्रति एकड़।\n"
-            f"💡 **विशेष सलाह:** छिड़काव हमेशा सुबह या शाम के समय शांत मौसम में करें। यदि जमीन {param['soil']} है, तो जल निकासी का विशेष ध्यान रखें।"
-        )
+            s_min = _fmt_num(crop_info["seed_kg_per_acre"][0] * acres)
+            s_max = _fmt_num(crop_info["seed_kg_per_acre"][1] * acres)
+            dap = _fmt_num(crop_info["dap_bags_per_acre"] * acres)
+            urea = _fmt_num(crop_info["urea_bags_per_acre"] * acres)
+            mop = _fmt_num(crop_info["mop_kg_per_acre"] * acres)
+
+            response = (
+                f"🌾 **{crop_info['crop']} — {param['desc']} के लिए सटीक हिसाब:**\n\n"
+                f"• **कुल बीज:** **{s_min} से {s_max} किलोग्राम**\n"
+                f"• **कुल खाद:** **{dap} बैग DAP (50kg)** + **{mop} kg MOP पोटाश** (बुवाई पर), तथा **{urea} बैग यूरिया (45kg)** सिंचाई पर विभाजित करके दें।\n"
+                f"• **सिंचाई:** {crop_info['irrigation']}"
+            )
+            ctx = f"Land={acres} acres, Soil={param['soil']}, Topic=cultivation_math"
 
         dataset.append({
-            "instruction": user_prompt,
-            "input": f"User Context: Land Area = {param['mult']} Acres, Soil = {param['soil']}",
+            "instruction": prompt,
+            "input": ctx,
             "output": response,
             "dialect": dialect,
-            "domain": "agriculture"
+            "domain": "agriculture",
         })
 
-    # 2. Add Tech & IoT Data
-    for item in TECH_IOT_DATA * 20:
-        dataset.append({
-            "instruction": item["question"],
-            "input": "",
-            "output": item["solution"],
-            "dialect": "tech_hinglish",
-            "domain": "hardware_iot"
-        })
+    # 2. Verified Knowledge Base Pairs (exact title/question -> verified response)
+    try:
+        from rag.knowledge import KNOWLEDGE_BASE
+        for node in KNOWLEDGE_BASE:
+            title = node.get("title", "")
+            resp = node.get("response", "")
+            cat = node.get("category", "general")
+            if not title or not resp:
+                continue
+            for prefix in ["Explain in detail: ", "Iske baare me poori jankari do: ", ""]:
+                dataset.append({
+                    "instruction": f"{prefix}{title}".strip(),
+                    "input": f"Domain={cat}",
+                    "output": resp,
+                    "dialect": "multilingual",
+                    "domain": cat,
+                })
+    except Exception:
+        pass
 
-    # 3. Add Medical & Emergency First Aid Data
-    for item in FIRST_AID_DATA * 20:
-        dataset.append({
-            "instruction": item["question"],
-            "input": "",
-            "output": item["solution"],
-            "dialect": "hindi",
-            "domain": "first_aid"
-        })
+    # 3. Diverse Multi-Personality, Coding, Science, Math, Everyday Q&A
+    for item in GENERAL_AND_PERSONA_QA:
+        dataset.append(item)
 
-    # Shuffle dataset
-    random.shuffle(dataset)
+    # Deduplicate by (instruction, input) so there are zero bloated identical copies
+    seen = set()
+    clean_dataset = []
+    for row in dataset:
+        key = (row["instruction"].strip(), row.get("input", "").strip())
+        if key not in seen:
+            seen.add(key)
+            clean_dataset.append(row)
+
+    random.shuffle(clean_dataset)
 
     with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
-        for ex in dataset:
+        for ex in clean_dataset:
             f.write(json.dumps(ex, ensure_ascii=False) + "\n")
 
-    print(f"✅ Successfully generated {len(dataset)} training samples at: {OUTPUT_FILE}")
+    print(f"✅ Successfully generated {len(clean_dataset)} aligned, deduplicated training samples at: {OUTPUT_FILE}")
     return OUTPUT_FILE
+
 
 if __name__ == "__main__":
     generate_full_dataset()

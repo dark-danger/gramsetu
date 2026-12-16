@@ -18,6 +18,7 @@ from tools.math_tools import evaluate_math
 from tools.image_tools import create_image_payload
 from rag.knowledge import search_knowledge
 from core.lora_adapter import analyze_and_adapt_prompt
+from core.persona import profile_human_persona
 PUNJABI_NAME_MAP = {
     "yash": "ਯਸ਼", "rahul": "ਰਾਹੁਲ", "aman": "ਅਮਨ", "rohan": "ਰੋਹਨ",
     "simran": "ਸਿਮਰਨ", "harpreet": "ਹਰਪ੍ਰੀਤ", "gurpreet": "ਗੁਰਪ੍ਰੀਤ",
@@ -65,6 +66,17 @@ def route_and_prepare(prompt: str, session_id: str = "default", recent_messages:
     # 7. LoRA Multi-Dialect & Parameter Analysis
     lora_analysis = analyze_and_adapt_prompt(resolved_prompt)
 
+    # 8. Adaptive Human Personality & Communication Profiling (1,000+ Persona Matrix)
+    persona_profile = profile_human_persona(
+        prompt=resolved_prompt,
+        intent=intent,
+        tone=tone_info["tone"],
+        input_lang=input_lang,
+        output_lang=output_lang,
+        dialect=lora_analysis.get("dialect", "standard_hindi_hinglish"),
+        memories=relevant_memories,
+    )
+
     # Initialize Routing Result
     routing_result = {
         "original_prompt": clean_prompt,
@@ -79,6 +91,7 @@ def route_and_prepare(prompt: str, session_id: str = "default", recent_messages:
         "extracted_memories": extracted_memories,
         "relevant_memories": relevant_memories,
         "lora_adapter": lora_analysis,
+        "persona": persona_profile,
         "direct_response": None,
         "tool_results": [],
         "rag_item": None,
@@ -173,15 +186,24 @@ def route_and_prepare(prompt: str, session_id: str = "default", recent_messages:
             })
             return routing_result
 
-        # Check Seed / Fertilizer Calculation
+        # Check Seed / Fertilizer Calculation (skip only for pure machinery/tractor queries)
         user_land = relevant_memories.get("land_area")
-        agri_res = calculate_agri_requirements(resolved_prompt, user_land_str=user_land)
+        is_machinery_only = bool(re.search(r'\b(tractor|harvester|rotavator|cutter|reaper|seeder|machinery|katni|katne)\b', resolved_prompt.lower())) and not re.search(r'\b(seed|beej|khad|fertilizer|dap|urea)\b', resolved_prompt.lower())
+        agri_res = None if is_machinery_only else calculate_agri_requirements(resolved_prompt, user_land_str=user_land)
         if agri_res and "text" in agri_res:
             routing_result["tool_results"].append({
                 "tool_name": agri_res["tool_name"],
                 "result": agri_res["text"]
             })
             routing_result["direct_response"] = agri_res["text"]
+            is_pure_qty_calc = (
+                bool(re.search(r'\b(kitna|kitni|how\s+much|calculate|hisab)\b', clean_prompt.lower()))
+                and bool(re.search(r'\b(seed|beej|khad|fertilizer|dap|urea|potash|zinc)\b', clean_prompt.lower()))
+                and not re.search(r'\b(rust|ratua|keeda|sundi|rog|disease|pest|spray|sinchai|irrigation|soil|mitti|cultivation|guide|kheti)\b', clean_prompt.lower())
+            )
+            if is_pure_qty_calc:
+                routing_result["requires_llm"] = False
+                return routing_result
 
         # Pure Math calculation
         math_res = evaluate_math(clean_prompt)
@@ -194,8 +216,8 @@ def route_and_prepare(prompt: str, session_id: str = "default", recent_messages:
             })
             return routing_result
 
-    # CASE 6: RAG Knowledge Retrieval across All Domains
-    rag_match = search_knowledge(resolved_prompt, threshold=30)
+    # CASE 6: RAG Knowledge Retrieval across All Domains (only when genuinely matched)
+    rag_match = search_knowledge(resolved_prompt, threshold=45)
     if rag_match:
         routing_result["rag_item"] = rag_match
         routing_result["tool_results"].append({

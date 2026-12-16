@@ -16,7 +16,9 @@ else:
 
 PORT = int(os.environ.get("PORT", 8000))
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
-OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:3b")
+OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "gramsetu-ai")
+OLLAMA_FALLBACK_MODELS = ["gramsetu-ai", "qwen2.5:7b", "qwen3.5:4b", "qwen2.5:3b"]
+PRIMARY_ENGINE = os.environ.get("PRIMARY_ENGINE", "ollama")
 
 def _resolve_gemini_api_key():
     # 1. Direct environment variable

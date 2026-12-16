@@ -251,36 +251,24 @@ def generate_offline_response(routing_info: dict, prompt: str) -> str:
                 f"   • Visit your nearest Common Service Centre (CSC) or submit the application online on the official ministry portal."
             )
 
-    # DOMAIN F: UNIVERSAL COMPREHENSIVE INTELLIGENCE
+    # DOMAIN F: HONEST OFFLINE BOUNDARY (avoid unrelated generic farming templates for general questions)
     if output_lang == "punjabi":
         return (
-            f"🌾 **ਗ੍ਰਾਮਸੇਤੂ AI (ਵਿਸਤ੍ਰਿਤ ਅਤੇ ਸਪੱਸ਼ਟ ਜਵਾਬ):**\n\n"
-            f"ਤੁਹਾਡੇ ਸਵਾਲ **\"{clean}\"** ਦੇ ਸੰਬੰਧ ਵਿੱਚ ਮੁੱਖ ਜਾਣਕਾਰੀ:\n\n"
-            f"1. **ਮੁੱਖ ਹੱਲ:** ਸਵਾਲ ਦੇ ਅਨੁਸਾਰ ਸਹੀ ਅਤੇ ਵਿਗਿਆਨਕ ਤਰੀਕਾ ਅਪਣਾਓ।\n"
-            f"2. **ਜ਼ਰੂਰੀ ਕਦਮ:** ਸਹੀ ਮਾਤਰਾ, ਸਮਾਂ ਅਤੇ ਸਾਵਧਾਨੀਆਂ ਦਾ ਪਾਲਣ ਕਰੋ।\n"
-            f"3. **ਸਹਾਇਤਾ:** ਖੇਤੀਬਾੜੀ, ਸਰਕਾਰੀ ਸਕੀਮਾਂ ਜਾਂ ਤਕਨੀਕੀ ਮਦਦ ਲਈ ਮੈਂ ਪੂਰੀ ਤਰ੍ਹਾਂ ਤਿਆਰ ਹਾਂ।"
+            f"⚡ **ਆਫ਼ਲਾਈਨ ਮੋਡ ਨੋਟ:** ਤੁਹਾਡੇ ਸਵਾਲ **\"{clean}\"** ਲਈ ਲੋਕਲ Ollama AI ਇੰਜਣ (`gramsetu-ai` / `qwen3.5:4b`) ਚਾਲੂ ਹੋਣਾ ਜ਼ਰੂਰੀ ਹੈ।\n\n"
+            f"• ਟਰਮੀਨਲ ਵਿੱਚ `ollama serve` ਚਲਾਓ ਜਾਂ **Start_GramSetu_Mac.command** ਰਾਹੀਂ ਐਪ ਸ਼ੁਰੂ ਕਰੋ।\n"
+            f"• ਬਿਨਾਂ Ollama ਦੇ ਮੈਂ ਖੇਤੀਬਾੜੀ, ਜ਼ਮੀਨ ਕੈਲਕੁਲੇਟਰ, ਸਰਕਾਰੀ ਸਕੀਮਾਂ ਅਤੇ ਫਸਟ ਏਡ ਦੇ ਤਸਦੀਕਸ਼ੁਦਾ ਸਵਾਲਾਂ ਦੇ ਜਵਾਬ ਦੇ ਸਕਦਾ ਹਾਂ।"
         )
     elif output_lang in ["hindi", "hinglish"]:
         return (
-            f"💡 **ग्रामसेतु AI (विस्तृत व सटीक विश्लेषण):**\n\n"
-            f"आपके प्रश्न **\"{clean}\"** के संबंध में संपूर्ण जानकारी:\n\n"
-            f"1. **स्पष्ट समाधान व मुख्य बिंदु:**\n"
-            f"   • इस विषय में सर्वोत्तम परिणाम के लिए निर्धारित मानकों और नियमों का पालन करना सबसे सुरक्षित है।\n"
-            f"   • सही समय पर सही तकनीक और जानकारी से समय व लागत दोनों की बचत होती है।\n\n"
-            f"2. **चरणबद्ध मार्गदर्शन (Step-by-Step Instructions):**\n"
-            f"   • प्राथमिक आवश्यकताओं की जांच करें और क्रमानुसार कार्य करें।\n"
-            f"   • किसी भी तकनीकी या कृषि कार्य में सुरक्षा मानकों का पूरा ध्यान रखें।\n\n"
-            f"3. **विशेष सुझाव:**\n"
-            f"   • यदि आप किसी विशिष्ट फसल, यंत्र, कोडिंग भाषा, या योजना के बारे में पूछ रहे हैं, तो उसका नाम लिखकर पूछें—मैं सटीक आंकड़े व सूत्र प्रदान करूँगा।"
+            f"⚡ **Local Ollama Offline Notice:**\n"
+            f"Aapke sawaal **\"{clean}\"** ka full dynamic jawab dene ke liye local Ollama engine (`gramsetu-ai` / `qwen3.5:4b`) chalna zaroori hai, jo abhi reachable nahi hai.\n\n"
+            f"• **Fix:** `ollama serve` run karein ya `Start_GramSetu_Mac.command` se server restart karein.\n"
+            f"• **Offline Tools Active:** Bina Ollama ke bhi main land conversion, fertilizer math, verified crop advisory, schemes, aur emergency first-aid ke answers de sakta hoon."
         )
     else:
         return (
-            f"💡 **GramSetu AI Comprehensive Advisory for '{clean}':**\n\n"
-            f"1. **Core Recommendation & Solution:**\n"
-            f"   • Applying verified industry standards and step-by-step logic yields the most reliable results.\n"
-            f"   • Clear planning and verified technical parameters minimize overhead and ensure efficiency.\n\n"
-            f"2. **Step-by-Step Action Plan:**\n"
-            f"   • Verify baseline requirements and execute systematically.\n"
-            f"   • Incorporate safety precautions, proper calibration, and validation checkpoints.\n\n"
-            f"3. **Takeaway:** For deeper calculation or tailored instructions, feel free to specify your acreage, programming language, or specific equipment model."
+            f"⚡ **Local Ollama Offline Notice:**\n"
+            f"Answering **\"{clean}\"** dynamically requires the local Ollama engine (`gramsetu-ai` / `qwen3.5:4b`), which is currently unreachable.\n\n"
+            f"• **Fix:** Start Ollama (`ollama serve`) or launch via `Start_GramSetu_Mac.command`.\n"
+            f"• **Offline Tools Active:** Verified agriculture guides, land/fertilizer calculators, government schemes, and first-aid protocols remain available offline."
         )

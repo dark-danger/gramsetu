@@ -27,7 +27,7 @@ def check_environment():
         return "cpu"
 
 def train_model(
-    base_model_name: str = "Qwen/Qwen2.5-3B-Instruct",
+    base_model_name: str = "Qwen/Qwen2.5-7B-Instruct",
     dataset_path: str = "dataset/train_10lakh_personas.jsonl",
     output_dir: str = "models/gramsetu-trained-lora",
     epochs: int = 3,
@@ -56,8 +56,12 @@ def train_model(
 
     def format_prompts(batch):
         formatted = []
+        sys_msg = (
+            "You are GramSetu AI (ग्रामसेतु एआई), an accurate, grounded, human-aware assistant. "
+            "Stay strictly in the box of the user's question, adapt to their language and personality, "
+            "and never fabricate facts or numbers."
+        )
         for inst, inp, out in zip(batch["instruction"], batch["input"], batch["output"]):
-            sys_msg = "You are GramSetu AI, an expert agricultural, rural and multidisciplinary intelligence assistant."
             user_msg = f"{inst}\n({inp})" if inp else inst
             chat_text = f"<|im_start|>system\n{sys_msg}<|im_end|>\n<|im_start|>user\n{user_msg}<|im_end|>\n<|im_start|>assistant\n{out}<|im_end|>"
             formatted.append(chat_text)

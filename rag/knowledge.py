@@ -400,11 +400,18 @@ KNOWLEDGE_BASE = [
     },
 ]
 
-GENERIC_STOP_KEYWORDS = {"python", "javascript", "code", "function", "biology", "science", "medical", "drug", "medicine", "first aid", "soil", "crop", "farming"}
+GENERIC_STOP_KEYWORDS = {
+    "python", "javascript", "code", "function", "biology", "science", "medical",
+    "drug", "medicine", "first aid", "soil", "crop", "farming", "kheti", "fasal",
+    "mitti", "dawa", "dawai", "scheme", "yojana", "subsidy", "loan", "sensor",
+    "arduino", "esp32", "api", "database", "algorithm", "खाद", "बीज", "बीज दर",
+    "सिंचाई", "फसल", "खेती", "मिट्टी", "दवा"
+}
 
-def search_knowledge(query: str, threshold: int = 30) -> dict:
+def search_knowledge(query: str, threshold: int = 45) -> dict:
     """
-    Multidisciplinary keyword and phrase matching engine with specific term weighting.
+    Multidisciplinary keyword and phrase matching engine with strict boundary weighting
+    so unrelated general questions are never hijacked by false-positive matches.
     """
     if not query:
         return None
@@ -421,23 +428,22 @@ def search_knowledge(query: str, threshold: int = 30) -> dict:
         score = 0
         title_lower = item.get("title", "").lower()
 
-        # Direct phrase match in title
-        if clean in title_lower:
+        if len(clean) >= 6 and clean in title_lower:
             score += 80
 
-        # Match keywords using exact word boundaries with full Unicode support
         for kw in item.get("keywords", []):
-            kw_lower = kw.lower()
+            kw_lower = kw.lower().strip()
+            if not kw_lower:
+                continue
             is_generic = kw_lower in GENERIC_STOP_KEYWORDS
-            
-            # Full phrase match
+
             if len(kw_lower.split()) > 1:
-                if kw_lower in clean:
-                    score += 60
+                phrase_pat = r"(?:^|[^\w\u0900-\u097F\u0A00-\u0A7F])" + re.escape(kw_lower) + r"(?:$|[^\w\u0900-\u097F\u0A00-\u0A7F])"
+                if re.search(phrase_pat, clean):
+                    score += 65
             else:
-                # Standalone word boundary match with Unicode support
                 pattern = r"(?:^|[^\w\u0900-\u097F\u0A00-\u0A7F])" + re.escape(kw_lower) + r"(?:$|[^\w\u0900-\u097F\u0A00-\u0A7F])"
-                if re.search(pattern, clean) or (kw_lower in clean and len(kw_lower) >= 4):
+                if re.search(pattern, clean):
                     score += 15 if is_generic else 45
 
         if score > best_score:

@@ -26,7 +26,11 @@ from core.database import (
 from core.router import route_and_prepare
 from core.validation import validate_and_sanitize
 from ai.prompts import build_messages_for_ollama
-from ai.ollama_client import stream_chat_from_ollama
+from ai.ollama_client import (
+    stream_chat_from_ollama,
+    ensure_ollama_running,
+    get_installed_ollama_models,
+)
 from ai.gemini_client import is_gemini_available, stream_chat_from_gemini
 from ai.offline_fallback import generate_offline_response
 
@@ -107,19 +111,23 @@ class GramSetuServer(http.server.SimpleHTTPRequestHandler):
         super().do_POST()
 
     def proxy_ollama_tags(self):
+        ensure_ollama_running(wait_seconds=2.5)
+        installed = get_installed_ollama_models(timeout=2.0)
         models = []
-        if is_gemini_available():
+        seen_names = set()
+
+        for m in installed:
+            name = m.get("name")
+            if name and name not in seen_names:
+                models.append(m)
+                seen_names.add(name)
+
+        if OLLAMA_MODEL not in seen_names:
+            models.insert(0, {"name": OLLAMA_MODEL, "details": {"family": "Qwen", "parameter_size": "Local"}})
+            seen_names.add(OLLAMA_MODEL)
+
+        if is_gemini_available() and GEMINI_MODEL not in seen_names:
             models.append({"name": GEMINI_MODEL, "details": {"family": "Google Gemini", "parameter_size": "Cloud AI"}})
-        models.append({"name": OLLAMA_MODEL, "details": {"family": "Qwen", "parameter_size": "Local 3B"}})
-        try:
-            req = urllib.request.Request(f"{OLLAMA_URL}/api/tags")
-            with urllib.request.urlopen(req, timeout=2) as resp:
-                data = json.loads(resp.read().decode('utf-8'))
-                for m in data.get("models", []):
-                    if m.get("name") not in [GEMINI_MODEL, OLLAMA_MODEL]:
-                        models.append(m)
-        except Exception:
-            pass
 
         self.send_response(200)
         self.send_header('Content-Type', 'application/json')
@@ -132,9 +140,10 @@ class GramSetuServer(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(json.dumps({
             "status": "ok",
+            "default_model": OLLAMA_MODEL,
+            "ollama_available": bool(get_installed_ollama_models(timeout=1.5)),
             "gemini_available": is_gemini_available(),
             "gemini_model": GEMINI_MODEL,
-            "gemini_key": GEMINI_API_KEY
         }).encode('utf-8'))
 
     def handle_get_memories(self):
@@ -191,7 +200,7 @@ class GramSetuServer(http.server.SimpleHTTPRequestHandler):
                 prompt = last_msg.get("content", "")
 
             session_id = req_data.get("session_id", "default")
-            requested_model = req_data.get("model", GEMINI_MODEL if is_gemini_available() else OLLAMA_MODEL)
+            requested_model = (req_data.get("model") or OLLAMA_MODEL).strip()
             client_history = req_data.get("history") or []
 
             if not prompt.strip():
@@ -206,12 +215,25 @@ class GramSetuServer(http.server.SimpleHTTPRequestHandler):
             save_message(session_id, "user", prompt)
 
             # Prepare Safe Processing Metadata for Deep Think Panel
-            active_engine_name = "Google Gemini 3.8 Flash (Cloud Intelligence)" if is_gemini_available() else "Local Neural Engine"
+            persona_info = routing_info.get("persona", {})
+            use_gemini_first = requested_model.startswith("gemini") and is_gemini_available()
+            target_ollama_model = OLLAMA_MODEL if requested_model.startswith("gemini") or requested_model == "offline" else requested_model
+            if requested_model == "offline":
+                active_engine_name = "Offline Deterministic Engine"
+                active_model_label = "offline"
+            elif use_gemini_first:
+                active_engine_name = f"Google Gemini ({GEMINI_MODEL})"
+                active_model_label = GEMINI_MODEL
+            else:
+                active_engine_name = f"Local Ollama ({target_ollama_model})"
+                active_model_label = target_ollama_model
+
             thinking_steps = [
                 f"Intent & Tone Analysis: Identified '{routing_info['intent']}' with {routing_info['tone']} tone in {routing_info['input_language']}.",
-                f"Context & Parameters: Cross-referenced user profile memories ({len(routing_info['relevant_memories'])} active) and domain constraints.",
-                f"Ground Truth Retrieval: " + (f"Retrieved verified domain knowledge from '{routing_info['rag_item']['title']}'." if routing_info.get("rag_item") else "Consulted multidisciplinary verified scientific & technical knowledge matrix."),
-                f"Cognitive Synthesis: Engaging {active_engine_name} for deep reasoning and step-by-step resolution."
+                f"Persona Adaptation: {persona_info.get('persona_label', 'General')} ({persona_info.get('depth', 'practical')}, {persona_info.get('flavor', routing_info['output_language'])}).",
+                f"Context & Memory: Cross-referenced {len(routing_info['relevant_memories'])} active memories."
+                + (f" Matched RAG '{routing_info['rag_item']['title']}'." if routing_info.get("rag_item") else " Open-domain in-the-box reasoning active."),
+                f"Cognitive Synthesis: Engaging {active_engine_name}."
             ]
 
             metadata = {
@@ -219,13 +241,14 @@ class GramSetuServer(http.server.SimpleHTTPRequestHandler):
                 "input_language": routing_info["input_language"],
                 "output_language": routing_info["output_language"],
                 "tone": routing_info["tone"],
+                "persona": persona_info.get("persona_label"),
                 "memories_used": routing_info["relevant_memories"],
                 "tools_executed": [t["tool_name"] for t in routing_info["tool_results"]],
                 "rag_title": routing_info["rag_item"]["title"] if routing_info.get("rag_item") else None,
                 "image_payload": routing_info.get("image_payload"),
                 "thinking_steps": thinking_steps,
                 "engine": active_engine_name,
-                "model": GEMINI_MODEL if is_gemini_available() else OLLAMA_MODEL
+                "model": active_model_label
             }
 
             # Start Streaming Response Chunked / NDJSON
@@ -250,7 +273,7 @@ class GramSetuServer(http.server.SimpleHTTPRequestHandler):
                 chunk_payload = json.dumps({"type": "token", "token": direct_ans}) + "\n"
                 self.write_stream(chunk_payload)
 
-            # CASE B: Execute Neural Intelligence (Gemini Cloud API -> Local Ollama -> Offline Cognitive Synthesizer)
+            # CASE B: Execute Neural Intelligence (Local Ollama Primary -> Optional Gemini -> Offline Synthesizer)
             else:
                 recent_history = client_history if client_history else get_recent_messages(session_id, limit=8)
                 messages = build_messages_for_ollama(routing_info, recent_history)
@@ -258,10 +281,10 @@ class GramSetuServer(http.server.SimpleHTTPRequestHandler):
 
                 stream_success = False
 
-                # 1. Primary Engine: Google Gemini 3.8 Flash (World-Class Deep Reasoning)
-                if is_gemini_available() and requested_model not in ["offline", "qwen2.5:3b_local"]:
+                # 1. Optional Gemini first ONLY when explicitly selected
+                if use_gemini_first:
                     try:
-                        for token in stream_chat_from_gemini(system_prompt, recent_history, prompt, model=GEMINI_MODEL):
+                        for token in stream_chat_from_gemini(system_prompt, recent_history, prompt, model=requested_model):
                             if "[Gemini bridge error:" in token:
                                 print(f"[Gemini Stream Warning]: {token.strip()}")
                                 stream_success = False
@@ -274,12 +297,28 @@ class GramSetuServer(http.server.SimpleHTTPRequestHandler):
                         print(f"[Gemini Exception]: {e}")
                         stream_success = False
 
-                # 2. Secondary Engine: Local Ollama (Qwen)
+                # 2. Primary Local Engine: Ollama (gramsetu-ai / qwen3.5:4b / qwen2.5:7b / qwen2.5:3b)
                 if not stream_success and requested_model != "offline":
                     try:
-                        max_toks = 1500
-                        for token in stream_chat_from_ollama(messages, model=requested_model if requested_model != GEMINI_MODEL else OLLAMA_MODEL, max_tokens=max_toks):
+                        max_toks = 1200
+                        for token in stream_chat_from_ollama(messages, model=target_ollama_model, max_tokens=max_toks):
                             if "[Ollama local bridge error:" in token:
+                                print(f"[Ollama Stream Warning]: {token.strip()}")
+                                stream_success = False
+                                break
+                            stream_success = True
+                            final_accumulated_text += token
+                            chunk_payload = json.dumps({"type": "token", "token": token}) + "\n"
+                            self.write_stream(chunk_payload)
+                    except Exception as e:
+                        print(f"[Ollama Exception]: {e}")
+                        stream_success = False
+
+                # 2b. Cloud Fallback (for live deployments without local Ollama)
+                if not stream_success and not use_gemini_first and requested_model != "offline" and is_gemini_available():
+                    try:
+                        for token in stream_chat_from_gemini(system_prompt, recent_history, prompt, model=GEMINI_MODEL):
+                            if "[Gemini bridge error:" in token:
                                 stream_success = False
                                 break
                             stream_success = True
@@ -411,6 +450,8 @@ if __name__ == '__main__':
     # Automatically open browser if frozen (.exe) or --open / AUTO_OPEN is specified
     if getattr(sys, 'frozen', False) or '--open' in sys.argv or os.environ.get("AUTO_OPEN") == "1":
         threading.Thread(target=open_browser, daemon=True).start()
+
+    ensure_ollama_running(wait_seconds=3.0)
 
     with socketserver.ThreadingTCPServer(("", PORT), GramSetuServer) as httpd:
         print(f"============================================================")
